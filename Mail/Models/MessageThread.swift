@@ -1,6 +1,6 @@
 import Foundation
 
-struct Conversation: Storable, Equatable {
+struct MessageThread: Storable, Equatable {
     var id: UUID
     var name: String
     var lastMessage: String

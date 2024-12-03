@@ -1,5 +1,5 @@
 {
-  "originHash" : "1d8fea7bfb53ec5776e9c8402e779400007650fee6100fbc52916efba0eb1d5a",
+  "originHash" : "e5badb41fe53c2dfb42a7bdecb117f9cc86153ecc4222f7b8001bda080ad17a8",
   "pins" : [
     {
       "identity" : "kingfisher",
@@ -8,6 +8,15 @@
       "state" : {
         "revision" : "c0940e241945e6378c01fbd45fd3815579d47ef5",
         "version" : "8.1.0"
+      }
+    },
+    {
+      "identity" : "mailcore2",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/MailCore/mailcore2",
+      "state" : {
+        "branch" : "master",
+        "revision" : "7417b2e8dd7e2c028aadb72056e4d1428c0627c4"
       }
     },
     {

@@ -2,13 +2,13 @@ import SwiftUI
 
 struct ConversationListView: View {
     @EnvironmentObject var stateApp: StateApp<ChatStateApp>
-    @ObservedObject var conversationRepository: Repository<Conversation>
+    @ObservedObject var conversationRepository: Repository<MessageThread>
     @ObservedObject var messageRepository: Repository<Message>
 
     @State private var navigationPath = NavigationPath()
 
     @State private var showingDeleteAlert = false
-    @State private var conversationToDelete: Conversation?
+    @State private var conversationToDelete: MessageThread?
 
     var body: some View {
         NavigationStack(path: $navigationPath) {

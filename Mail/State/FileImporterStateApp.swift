@@ -23,12 +23,12 @@ enum FileImporterStateApp: AnyStateApp {
         case importFile(URL)
         case fileImported(URL)
         case parseContent(String, URL) // Added URL for import directory
-        case setNewMessages(Conversation, [Message])
+        case setNewMessages(MessageThread, [Message])
     }
 
     struct State: Equatable, Codable {
         var importedFileURL: URL?
-        var newConversation: Conversation?
+        var newConversation: MessageThread?
         var newMessages: [Message]
     }
 
@@ -136,7 +136,7 @@ enum FileImporterStateApp: AnyStateApp {
         return (filename, type)
     }
 
-    private static func parse(chatContent: String, importDirectory: URL, with helpers: Helpers) -> (Conversation, [Message]) {
+    private static func parse(chatContent: String, importDirectory: URL, with helpers: Helpers) -> (MessageThread, [Message]) {
             let lines = chatContent.components(separatedBy: .newlines)
             var messages: [Message] = []
             let dateFormatter = helpers.dateFormatter
@@ -225,7 +225,7 @@ enum FileImporterStateApp: AnyStateApp {
                 }
             }
 
-            let conversation = Conversation(
+            let conversation = MessageThread(
                 id: conversationId,
                 name: sortedParticipants,
                 lastMessage: lastMessage,

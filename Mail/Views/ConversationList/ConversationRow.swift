@@ -1,7 +1,7 @@
 import SwiftUI
 
 struct ConversationRow: View {
-    let conversation: Conversation
+    let conversation: MessageThread
 
     private func getTagColor(_ tag: String) -> Color {
         switch tag.lowercased() {
@@ -84,7 +84,7 @@ struct ConversationRow_Previews: PreviewProvider {
     static var previews: some View {
         Group {
             // Light mode preview
-            ConversationRow(conversation: Conversation(
+            ConversationRow(conversation: MessageThread(
                 id: UUID(),
                 name: "John Doe",
                 lastMessage: "Hey, how are you?",
@@ -96,7 +96,7 @@ struct ConversationRow_Previews: PreviewProvider {
             .padding()
 
             // Dark mode preview
-            ConversationRow(conversation: Conversation(
+            ConversationRow(conversation: MessageThread(
                 id: UUID(),
                 name: "Jane Smith",
                 lastMessage: "Can we talk?",

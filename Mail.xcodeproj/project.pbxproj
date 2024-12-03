@@ -34,9 +34,13 @@
 		BE593B182C9F24F000508000 /* CoordinatorChatStateApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = BE593B172C9F24EC00508000 /* CoordinatorChatStateApp.swift */; };
 		BE593B1A2C9F2BCD00508000 /* Main.swift in Sources */ = {isa = PBXBuildFile; fileRef = BE593B192C9F2BC800508000 /* Main.swift */; };
 		BE593B1D2C9F452100508000 /* ConversationRow.swift in Sources */ = {isa = PBXBuildFile; fileRef = BE593B1C2C9F451D00508000 /* ConversationRow.swift */; };
-		BE593B1F2CA54D0200508000 /* Conversation.swift in Sources */ = {isa = PBXBuildFile; fileRef = BE593B1E2CA54D0100508000 /* Conversation.swift */; };
+		BE593B1F2CA54D0200508000 /* MessageThread.swift in Sources */ = {isa = PBXBuildFile; fileRef = BE593B1E2CA54D0100508000 /* MessageThread.swift */; };
 		BE593B242CA6D4C500508000 /* ChatBubble.swift in Sources */ = {isa = PBXBuildFile; fileRef = BE593B232CA6D4C300508000 /* ChatBubble.swift */; };
 		BE61430528869984006D3AEB /* Collections.swift in Sources */ = {isa = PBXBuildFile; fileRef = BE61430428869984006D3AEB /* Collections.swift */; };
+		BE6D5DFA2CFD0C2A00F2BBEB /* EmailStateApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = BE6D5DF92CFD0C2600F2BBEB /* EmailStateApp.swift */; };
+		BE6D5DFC2CFD0E4100F2BBEB /* Email.swift in Sources */ = {isa = PBXBuildFile; fileRef = BE6D5DFB2CFD0E4100F2BBEB /* Email.swift */; };
+		BE6D5DFF2CFD0F1200F2BBEB /* EmailService.swift in Sources */ = {isa = PBXBuildFile; fileRef = BE6D5DFD2CFD0F1200F2BBEB /* EmailService.swift */; };
+		BE6D5E032CFD110E00F2BBEB /* MailCore2 in Frameworks */ = {isa = PBXBuildFile; productRef = BE6D5E022CFD110E00F2BBEB /* MailCore2 */; };
 		BE863352287B1E7E005062DF /* SQLAndModelStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BE863351287B1E7E005062DF /* SQLAndModelStoreTests.swift */; };
 		BE863355287B1EE3005062DF /* DummyStruct.swift in Sources */ = {isa = PBXBuildFile; fileRef = BE863354287B1EE3005062DF /* DummyStruct.swift */; };
 		BE8FE22B29611A1E007A2109 /* Constants.swift in Sources */ = {isa = PBXBuildFile; fileRef = BE8FE22A29611A1E007A2109 /* Constants.swift */; };
@@ -91,9 +95,12 @@
 		BE593B172C9F24EC00508000 /* CoordinatorChatStateApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoordinatorChatStateApp.swift; sourceTree = "<group>"; };
 		BE593B192C9F2BC800508000 /* Main.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Main.swift; sourceTree = "<group>"; };
 		BE593B1C2C9F451D00508000 /* ConversationRow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConversationRow.swift; sourceTree = "<group>"; };
-		BE593B1E2CA54D0100508000 /* Conversation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Conversation.swift; sourceTree = "<group>"; };
+		BE593B1E2CA54D0100508000 /* MessageThread.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MessageThread.swift; sourceTree = "<group>"; };
 		BE593B232CA6D4C300508000 /* ChatBubble.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatBubble.swift; sourceTree = "<group>"; };
 		BE61430428869984006D3AEB /* Collections.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Collections.swift; sourceTree = "<group>"; };
+		BE6D5DF92CFD0C2600F2BBEB /* EmailStateApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EmailStateApp.swift; sourceTree = "<group>"; };
+		BE6D5DFB2CFD0E4100F2BBEB /* Email.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Email.swift; sourceTree = "<group>"; };
+		BE6D5DFD2CFD0F1200F2BBEB /* EmailService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EmailService.swift; sourceTree = "<group>"; };
 		BE863351287B1E7E005062DF /* SQLAndModelStoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SQLAndModelStoreTests.swift; sourceTree = "<group>"; };
 		BE863354287B1EE3005062DF /* DummyStruct.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DummyStruct.swift; sourceTree = "<group>"; };
 		BE8FE22A29611A1E007A2109 /* Constants.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Constants.swift; sourceTree = "<group>"; };
@@ -119,6 +126,7 @@
 				BE13B3B82CC6B02A007A68A8 /* OpenAI in Frameworks */,
 				BEEB2E362CBACDC500DEB166 /* RevenueCat in Frameworks */,
 				BE3D21B82CCBB26E00463780 /* Opus in Frameworks */,
+				BE6D5E032CFD110E00F2BBEB /* MailCore2 in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -147,6 +155,7 @@
 		7ECB4D3A26205AC600FB65CE = {
 			isa = PBXGroup;
 			children = (
+				BE6D5DFE2CFD0F1200F2BBEB /* Services */,
 				7ECB4D4526205AC600FB65CE /* Mail */,
 				7ECB4D5726205AC700FB65CE /* MailTests */,
 				7ECB4D4426205AC600FB65CE /* Products */,
@@ -243,6 +252,7 @@
 		BE3D21C52CDA66D100463780 /* State */ = {
 			isa = PBXGroup;
 			children = (
+				BE6D5DF92CFD0C2600F2BBEB /* EmailStateApp.swift */,
 				BE244DBA2CBEB64F00E18C62 /* ChatStateApp.swift */,
 				BE593B172C9F24EC00508000 /* CoordinatorChatStateApp.swift */,
 				BEEB2E3B2CBD318000DEB166 /* FileImporterStateApp.swift */,
@@ -271,11 +281,20 @@
 			path = MessageList;
 			sourceTree = "<group>";
 		};
+		BE6D5DFE2CFD0F1200F2BBEB /* Services */ = {
+			isa = PBXGroup;
+			children = (
+				BE6D5DFD2CFD0F1200F2BBEB /* EmailService.swift */,
+			);
+			path = Services;
+			sourceTree = "<group>";
+		};
 		BE6E0B342CE78F3E002B0E2F /* Models */ = {
 			isa = PBXGroup;
 			children = (
+				BE6D5DFB2CFD0E4100F2BBEB /* Email.swift */,
 				BEB613372CE7A6FB00F8F63F /* Message.swift */,
-				BE593B1E2CA54D0100508000 /* Conversation.swift */,
+				BE593B1E2CA54D0100508000 /* MessageThread.swift */,
 			);
 			path = Models;
 			sourceTree = "<group>";
@@ -323,6 +342,7 @@
 				BE13B3B72CC6B02A007A68A8 /* OpenAI */,
 				BE3D21B72CCBB26E00463780 /* Opus */,
 				BE3D21BA2CCBD2CD00463780 /* Kingfisher */,
+				BE6D5E022CFD110E00F2BBEB /* MailCore2 */,
 			);
 			productName = Core;
 			productReference = 7ECB4D4326205AC600FB65CE /* Mail.app */;
@@ -354,7 +374,7 @@
 			attributes = {
 				BuildIndependentTargetsInParallel = YES;
 				LastSwiftUpdateCheck = 1240;
-				LastUpgradeCheck = 1600;
+				LastUpgradeCheck = 1610;
 				TargetAttributes = {
 					7ECB4D4226205AC600FB65CE = {
 						CreatedOnToolsVersion = 12.4;
@@ -381,6 +401,7 @@
 				BE13B3B62CC6B02A007A68A8 /* XCRemoteSwiftPackageReference "OpenAI" */,
 				BE3D21B62CCBB26E00463780 /* XCRemoteSwiftPackageReference "swift-opus" */,
 				BE3D21B92CCBD2CD00463780 /* XCRemoteSwiftPackageReference "Kingfisher" */,
+				BE6D5E012CFD110E00F2BBEB /* XCRemoteSwiftPackageReference "mailcore2" */,
 			);
 			productRefGroup = 7ECB4D4426205AC600FB65CE /* Products */;
 			projectDirPath = "";
@@ -419,9 +440,11 @@
 			files = (
 				BE244DBD2CC1256300E18C62 /* LRUCache.swift in Sources */,
 				7E2BAB98262AC2CF005FE7D0 /* SQLStore.swift in Sources */,
+				BE6D5DFA2CFD0C2A00F2BBEB /* EmailStateApp.swift in Sources */,
 				BE8FE22B29611A1E007A2109 /* Constants.swift in Sources */,
 				7E652A8E2624A55E007B5264 /* ModelBuilder.swift in Sources */,
 				FBF91B112637339F00436090 /* FileManager.swift in Sources */,
+				BE6D5DFF2CFD0F1200F2BBEB /* EmailService.swift in Sources */,
 				BE3D21BF2CD1415700463780 /* AggregatedQuery.swift in Sources */,
 				BE3D21C12CD1565C00463780 /* SQLValue.swift in Sources */,
 				7E85F35B262B5E6000C4F67E /* Storable.swift in Sources */,
@@ -432,6 +455,7 @@
 				BEB613382CE7A70400F8F63F /* Message.swift in Sources */,
 				7ECB4D7626205B2000FB65CE /* AnyStateApp.swift in Sources */,
 				BE593B242CA6D4C500508000 /* ChatBubble.swift in Sources */,
+				BE6D5DFC2CFD0E4100F2BBEB /* Email.swift in Sources */,
 				BEBEBE8529746B8000E542D5 /* Query.swift in Sources */,
 				BE593B182C9F24F000508000 /* CoordinatorChatStateApp.swift in Sources */,
 				BE244DBB2CBEB64F00E18C62 /* ChatStateApp.swift in Sources */,
@@ -442,7 +466,7 @@
 				BE3D21C72CDA7D8C00463780 /* FullScreenImageView.swift in Sources */,
 				BEEB2E3C2CBD318400DEB166 /* FileImporterStateApp.swift in Sources */,
 				7ECB4DAB2624184300FB65CE /* Repository.swift in Sources */,
-				BE593B1F2CA54D0200508000 /* Conversation.swift in Sources */,
+				BE593B1F2CA54D0200508000 /* MessageThread.swift in Sources */,
 				BED58DC92CADC49D003924E3 /* SentimentAnalysisApp.swift in Sources */,
 				BEBE0CED2C985C1F00E4CAFB /* ChatView.swift in Sources */,
 				FBF91B172637355D00436090 /* String.swift in Sources */,
@@ -753,6 +777,14 @@
 				minimumVersion = 8.1.0;
 			};
 		};
+		BE6D5E012CFD110E00F2BBEB /* XCRemoteSwiftPackageReference "mailcore2" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/MailCore/mailcore2";
+			requirement = {
+				branch = master;
+				kind = branch;
+			};
+		};
 		BEEB2E342CBACBFB00DEB166 /* XCRemoteSwiftPackageReference "purchases-ios-spm" */ = {
 			isa = XCRemoteSwiftPackageReference;
 			repositoryURL = "https://github.com/RevenueCat/purchases-ios-spm.git";
@@ -791,6 +823,11 @@
 			isa = XCSwiftPackageProductDependency;
 			package = BE3D21B92CCBD2CD00463780 /* XCRemoteSwiftPackageReference "Kingfisher" */;
 			productName = Kingfisher;
+		};
+		BE6D5E022CFD110E00F2BBEB /* MailCore2 */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = BE6D5E012CFD110E00F2BBEB /* XCRemoteSwiftPackageReference "mailcore2" */;
+			productName = MailCore2;
 		};
 		BEEB2E352CBACDC500DEB166 /* RevenueCat */ = {
 			isa = XCSwiftPackageProductDependency;

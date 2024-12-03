@@ -6,14 +6,14 @@ import OpenAI
 struct ContentView: View {
     @StateObject private var chatApp: StateApp<ChatStateApp>
     @StateObject private var sentimentApp: StateApp<SentimentAnalysisApp>
-    @StateObject private var conversationRepository: Repository<Conversation>
+    @StateObject private var conversationRepository: Repository<MessageThread>
     @StateObject private var messageRepository: Repository<Message>
     @StateObject private var fileImportApp: StateApp<FileImporterStateApp>
 
     private let coordinator: CoordinatorChatStateApp
 
     init() {
-        let conversationRepository = Repository<Conversation>(freshStart: true)
+        let conversationRepository = Repository<MessageThread>(freshStart: true)
         let messageRepository = Repository<Message>(freshStart: true)
         _conversationRepository = StateObject(wrappedValue: conversationRepository)
         _messageRepository = StateObject(wrappedValue: messageRepository)

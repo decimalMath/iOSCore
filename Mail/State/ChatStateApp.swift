@@ -3,7 +3,7 @@ import SwiftUI
 
 enum ChatStateApp: AnyStateApp {
     struct Helpers {
-        let conversationRepository: Repository<Conversation>
+        let conversationRepository: Repository<MessageThread>
         let messageRepository: Repository<Message>
         let sentimentApp: StateApp<SentimentAnalysisApp>
     }
@@ -15,7 +15,7 @@ enum ChatStateApp: AnyStateApp {
         case sendMessage(content: String, conversationId: UUID)
         case messageSaved(message: Message)
         case addSampleData
-        case addImportedData(Conversation, [Message])
+        case addImportedData(MessageThread, [Message])
     }
 
     struct State: Equatable, Codable {
@@ -25,8 +25,8 @@ enum ChatStateApp: AnyStateApp {
 
     enum Effect: Equatable {
         case saveMessage(content: String, user: String, role: Role, conversationId: UUID)
-        case updateConversation(Conversation)
-        case saveSampleData([Conversation], [Message])
+        case updateConversation(MessageThread)
+        case saveSampleData([MessageThread], [Message])
         case checkDataExists
     }
 
@@ -97,8 +97,8 @@ enum ChatStateApp: AnyStateApp {
         }
     }
 
-    static func generateSampleData() -> ([Conversation], [Message]) {
-        let conversation1 = Conversation(
+    static func generateSampleData() -> ([MessageThread], [Message]) {
+        let conversation1 = MessageThread(
             id: UUID(),
             name: "John Doe",
             lastMessage: "See you tomorrow!",
@@ -107,7 +107,7 @@ enum ChatStateApp: AnyStateApp {
             tags: "playful, supportive, affectionate"  // Friendly, positive exchange about meeting up
         )
 
-        let conversation2 = Conversation(
+        let conversation2 = MessageThread(
             id: UUID(),
             name: "Alice Smith",
             lastMessage: "Thanks for your help!",

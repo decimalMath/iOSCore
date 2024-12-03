@@ -14,7 +14,7 @@ enum SentimentAnalysisApp: AnyStateApp {
     struct Helpers {
         let openAI: OpenAI
         let messageRepository: Repository<Message>
-        let conversationRepository: Repository<Conversation>
+        let conversationRepository: Repository<MessageThread>
     }
 
     enum Input {

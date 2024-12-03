@@ -6,7 +6,7 @@ public class CoordinatorChatStateApp: CoordinatorStateApp {
 
     init(
         chatStateApp: StateApp<ChatStateApp>,
-        conversationStateApp: StateApp<RepositoryApp<Conversation>>,
+        conversationStateApp: StateApp<RepositoryApp<MessageThread>>,
         messageStateApp: StateApp<RepositoryApp<Message>>,
         sentimentStateApp: StateApp<SentimentAnalysisApp>,
         fileImporterApp: StateApp<FileImporterStateApp>
