@@ -35,8 +35,8 @@ struct Email: Storable, Equatable, Codable {
         )
         self.recipients = message.header.to?.compactMap {
             EmailAddress(
-                address: ($0 as? MCOAddress)?.mailbox ?? "",
-                displayName: ($0 as? MCOAddress)?.displayName ?? ""
+                address: $0.mailbox ?? "",
+                displayName: $0.displayName ?? ""
             )
         } ?? []
 

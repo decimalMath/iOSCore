@@ -1,6 +1,15 @@
 {
-  "originHash" : "e5badb41fe53c2dfb42a7bdecb117f9cc86153ecc4222f7b8001bda080ad17a8",
+  "originHash" : "75a39156a11db2996a9953fb321500c8710a8e3de60559d23735b574cc078ac9",
   "pins" : [
+    {
+      "identity" : "ctemplate",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/jsflax/ctemplate/",
+      "state" : {
+        "branch" : "master",
+        "revision" : "0a57d6df8e4c13b4730689493d7b83556ace4925"
+      }
+    },
     {
       "identity" : "kingfisher",
       "kind" : "remoteSourceControl",
@@ -11,12 +20,21 @@
       }
     },
     {
-      "identity" : "mailcore2",
+      "identity" : "libetpan",
       "kind" : "remoteSourceControl",
-      "location" : "https://github.com/MailCore/mailcore2",
+      "location" : "https://github.com/jsflax/libetpan/",
       "state" : {
         "branch" : "master",
-        "revision" : "7417b2e8dd7e2c028aadb72056e4d1428c0627c4"
+        "revision" : "62931a67c91671110def6c42827376f47b106d84"
+      }
+    },
+    {
+      "identity" : "mailcore2",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/jsflax/mailcore2/",
+      "state" : {
+        "branch" : "master",
+        "revision" : "38a6d37ddcc4c8bd877d8904068169f725468f0a"
       }
     },
     {
@@ -56,12 +74,12 @@
       }
     },
     {
-      "identity" : "ziparchive",
+      "identity" : "tidy-html5",
       "kind" : "remoteSourceControl",
-      "location" : "https://github.com/ZipArchive/ZipArchive.git",
+      "location" : "https://github.com/jsflax/tidy-html5/",
       "state" : {
-        "revision" : "df35718ea19a94e015b91dc4881dee028ce4cdba",
-        "version" : "2.6.0"
+        "branch" : "master",
+        "revision" : "d7a0c39c314683be796ccd2133ed79001c0a048c"
       }
     }
   ],

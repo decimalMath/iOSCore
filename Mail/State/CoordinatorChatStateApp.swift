@@ -8,8 +8,7 @@ public class CoordinatorChatStateApp: CoordinatorStateApp {
         chatStateApp: StateApp<ChatStateApp>,
         conversationStateApp: StateApp<RepositoryApp<MessageThread>>,
         messageStateApp: StateApp<RepositoryApp<Message>>,
-        sentimentStateApp: StateApp<SentimentAnalysisApp>,
-        fileImporterApp: StateApp<FileImporterStateApp>
+        sentimentStateApp: StateApp<SentimentAnalysisApp>
     ) {
         super.init()
 
@@ -23,19 +22,6 @@ public class CoordinatorChatStateApp: CoordinatorStateApp {
                 return .conversationLoaded
             case .noData:
                 return .addSampleData
-            default:
-                return nil
-            }
-        }
-
-        // Handle file import from fileImporterApp to conversationStateApp and messageStateApp
-        connect(
-            sourceApp: fileImporterApp,
-            targetApp: chatStateApp
-        ) { input in
-            switch input {
-            case .setNewMessages(let conversation, let messages):
-                return .addImportedData(conversation, messages)
             default:
                 return nil
             }

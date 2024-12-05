@@ -8,7 +8,8 @@ struct ContentView: View {
     @StateObject private var sentimentApp: StateApp<SentimentAnalysisApp>
     @StateObject private var conversationRepository: Repository<MessageThread>
     @StateObject private var messageRepository: Repository<Message>
-    @StateObject private var fileImportApp: StateApp<FileImporterStateApp>
+    @StateObject private var emaiStateApp: StateApp<EmailStateApp>
+
 
     private let coordinator: CoordinatorChatStateApp
 
@@ -29,16 +30,6 @@ struct ContentView: View {
         let sentimentApp = StateApp<SentimentAnalysisApp>(.init(), helpers: helpersAI)
         _sentimentApp = StateObject(wrappedValue: sentimentApp)
 
-        // Handles file importing from Whatsapp
-        let helpers = FileImporterStateApp.Helpers(
-            fileManager: FileManager.default,
-            dateFormatter: DateFormatter.whatsAppFormatter()
-        )
-
-        // Imports Whatsapp conversations
-        let fileImporterApp = StateApp<FileImporterStateApp>(helpers: helpers)
-        _fileImportApp = StateObject(wrappedValue: fileImporterApp)
-
         // Handles interop between state machines and global state
         let helpersChat = ChatStateApp.Helpers(
             conversationRepository: conversationRepository,
@@ -55,9 +46,23 @@ struct ContentView: View {
             chatStateApp: chatApp,
             conversationStateApp: conversationRepository.stateApp,
             messageStateApp: messageRepository.stateApp,
-            sentimentStateApp: sentimentApp,
-            fileImporterApp: fileImporterApp
+            sentimentStateApp: sentimentApp
         )
+        
+        // Handles interop between state machines and global state
+        let emailChatHelpers = EmailStateApp.Helpers(
+            emailService: EmailService(
+                host: "imap.gmail.com",
+                port: 993,
+                username: "testingImapper@gmail.com",
+                password: "jyqdaq-sonqyv-hosDa9"
+            ),
+            emailRepository: Repository<Email>()
+        )
+        let emailApp = StateApp<EmailStateApp>(.init(), helpers: emailChatHelpers)
+        _emaiStateApp = StateObject(wrappedValue: emailApp)
+        
+        emailApp.dispatch(.connect)
     }
 
     var body: some View {
@@ -65,9 +70,6 @@ struct ContentView: View {
             .environmentObject(chatApp)
             .onAppear {
                 chatApp.dispatch(.loadConversations)
-            }
-            .onOpenURL { url in
-                fileImportApp.dispatch(.importFile(url))
             }
     }
 }
