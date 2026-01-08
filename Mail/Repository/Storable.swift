@@ -6,9 +6,9 @@
 //
 
 import Foundation
-import SQLite
 
-//public typealias Storable = Identifiable & Versionable & Codable & Indexable
+// NOTE: SQLite import removed - protocols are now library-agnostic
+
 public protocol Storable: Identifiable, Versionable, Codable, Indexable {
     var id: UUID { get }
 }

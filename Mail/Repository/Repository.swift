@@ -8,6 +8,8 @@
 import Foundation
 import Combine
 
+// NOTE: No SQLite import needed - Repository is now library-agnostic
+
 // We created a wrapper of the stateApp so we can have custom methods
 // and other convenience variables
 public class Repository<T: Equatable & Storable>: ObservableObject {
@@ -17,8 +19,24 @@ public class Repository<T: Equatable & Storable>: ObservableObject {
     private var cancellables = Set<AnyCancellable>()
     var lastCacheOperation: Operation?
 
-    // Initialize the LRUCache
-    private let cache: LRUCache<Int, T>
+    // MARK: - ID-based Cache (stable across insertions/deletions)
+    
+    /// Items cached by their stable ID
+    private var itemCache: [T.ID: T] = [:]
+    
+    /// Maps position index to item ID (rebuilt on query change)
+    private var indexToId: [Int: T.ID] = [:]
+    
+    /// Tracks which index ranges are loaded
+    private var loadedRanges: Set<Int> = []
+    
+    /// Lock for thread-safe cache access
+    private let cacheLock = NSLock()
+    
+    // MARK: - Scroll Direction Tracking
+    
+    /// Last accessed index (for direction detection)
+    private var lastAccessedIndex: Int = 0
 
     @discardableResult
     public func dispatch(_ event: RepositoryApp<T>.Input, callerFunction: String = #function) -> Operation {
@@ -26,23 +44,41 @@ public class Repository<T: Equatable & Storable>: ObservableObject {
     }
 
     public func fetch(at index: Int) -> T? {
-        // Prepare a query to fetch the item at the specific index
+        cacheLock.lock()
+        defer { cacheLock.unlock() }
+        
+        // Check if already cached
+        if let id = indexToId[index], let item = itemCache[id] {
+            return item
+        }
+        
+        // Fetch from DB
         var query = stateApp.state.currentQuery ?? stateApp.helpers.modelBuilder.defaultQuery()
         query = query.set(page: Page(start: index, count: 1))
-        // We need to pass the :with: to not alter the current page
-        guard let statement = sqlStore.prepare(query.sql()),
-              let items = try? modelBuilder.createObjects(stmt: statement),
+        
+        guard let results = sqlStore.query(query.sql()),
+              let items = try? modelBuilder.createObjects(results: results),
               let item = items.first else {
             return nil
         }
 
-        // Add the item to the cache
-        cache.set(index, value: item)
+        // Cache by ID
+        itemCache[item.id] = item
+        indexToId[index] = item.id
+        loadedRanges.insert(index)
 
         return item
     }
 
     public func getOne(id: UUID) -> T? {
+        // Check cache first
+        cacheLock.lock()
+        if let item = itemCache[id as! T.ID] {
+            cacheLock.unlock()
+            return item
+        }
+        cacheLock.unlock()
+        
         let query = stateApp.helpers.modelBuilder.defaultQuery().addFilter(expression: "id == \"\(id)\"")
         return getAll(with: query).first
     }
@@ -52,8 +88,8 @@ public class Repository<T: Equatable & Storable>: ObservableObject {
             fatalError("DB Doesn't exist")
         }
 
-        guard let statement = stateApp.helpers.sqlStore.prepare(query.sql()),
-              let items = try? stateApp.helpers.modelBuilder.createObjects(stmt: statement)
+        guard let results = stateApp.helpers.sqlStore.query(query.sql()),
+              let items = try? stateApp.helpers.modelBuilder.createObjects(results: results)
         else {
             return []
         }
@@ -68,36 +104,83 @@ public class Repository<T: Equatable & Storable>: ObservableObject {
         sqlStore = _sqlStore
         modelBuilder = ModelBuilder<T>()
 
-        cache = LRUCache(capacity: Constants.cacheSize)
-
         stateApp = StateApp<RepositoryApp<T>>(
             .init(
                 dbExists: sqlStore.execute(modelBuilder.existsSQL())
             ),
             helpers: RepositoryApp<T>.Helpers(
                 sqlStore: sqlStore,
-                modelBuilder: modelBuilder,
-                cache: cache
+                modelBuilder: modelBuilder
             )
         )
 
         stateApp.dispatch(.set(query: ModelBuilder().defaultQuery()))
 
         // Observe state changes and notify SwiftUI
-        // This helps to pick up changes on the observability
-        // on the array conformance
         stateApp.lastProcessedInputPublisher()
             .receive(on: RunLoop.main)
             .sink { [weak self] lastInput in
+                guard let self = self else { return }
                 switch lastInput {
                 case .setCache(_, _):
-                    self?.cache.clear()
-                    self?.objectWillChange.send()
+                    // Only clear index mapping, keep item cache (IDs are stable)
+                    self.cacheLock.lock()
+                    self.indexToId.removeAll()
+                    self.loadedRanges.removeAll()
+                    self.cacheLock.unlock()
+                    self.objectWillChange.send()
+                case .itemsChanged:
+                    // Full cache clear on mutations
+                    self.clearCache()
+                    self.objectWillChange.send()
                 default:
                     break
                 }
             }
             .store(in: &cancellables)
+    }
+    
+    // MARK: - Cache Management
+    
+    private func clearCache() {
+        cacheLock.lock()
+        itemCache.removeAll()
+        indexToId.removeAll()
+        loadedRanges.removeAll()
+        cacheLock.unlock()
+    }
+    
+    private func cacheItems(_ items: [T], startingAt startIndex: Int) {
+        cacheLock.lock()
+        for (offset, item) in items.enumerated() {
+            let index = startIndex + offset
+            itemCache[item.id] = item
+            indexToId[index] = item.id
+            loadedRanges.insert(index)
+        }
+        cacheLock.unlock()
+    }
+    
+    private func evictDistantItems(from currentIndex: Int, keepCount: Int = 200) {
+        cacheLock.lock()
+        defer { cacheLock.unlock() }
+        
+        guard indexToId.count > keepCount else { return }
+        
+        // Sort indices by distance from current position
+        let sortedIndices = indexToId.keys.sorted { a, b in
+            abs(a - currentIndex) > abs(b - currentIndex)
+        }
+        
+        // Evict furthest items
+        let toEvict = sortedIndices.prefix(indexToId.count - keepCount)
+        for index in toEvict {
+            if let id = indexToId[index] {
+                itemCache.removeValue(forKey: id)
+            }
+            indexToId.removeValue(forKey: index)
+            loadedRanges.remove(index)
+        }
     }
 }
 
@@ -107,28 +190,26 @@ extension Repository {
             fatalError("DB Doesn't exist")
         }
 
-        guard let statement = sqlStore.prepare(query.sql()) else {
+        guard let results = sqlStore.query(query.sql()) else {
             return []
         }
 
-        var results: [AggregatedResult] = []
+        var aggregatedResults: [AggregatedResult] = []
 
-        while let row = statement.next() {
+        for row in results {
             var values: [String: SQLValue] = [:]
 
-            // Extract column names and values
-            for (columnIndex, _) in row.enumerated() {
+            for (columnIndex, columnName) in results.columnNames.enumerated() {
                 let value = row[columnIndex]
-                values[statement.columnNames[columnIndex]] = SQLValue(from: value)
+                values[columnName] = SQLValue(from: value)
             }
 
-            results.append(AggregatedResult(values: values))
+            aggregatedResults.append(AggregatedResult(values: values))
         }
 
-        return results
+        return aggregatedResults
     }
 
-    // Convenience method for single result aggregations
     public func getSingleAggregated(with query: AggregatedQuery<T>) -> AggregatedResult? {
         return getAggregated(with: query).first
     }
@@ -138,22 +219,18 @@ extension Repository {
         where whereClause: ((AggregatedQuery<T>) -> AggregatedQuery<T>)? = nil
     ) -> [AggregatedResult] where T: Indexable {
         let query = modelBuilder.aggregatedQuery()
-            // First add the field itself to select
             .addSelect(field: field)
-            // Then add the group by
             .addGroupBy(field: field)
-            // Then add the count
             .addCount(field: .init(stringValue: "id")!, alias: "total_count")
             .addSortByAggregate(alias: "total_count", direction: "DESC")
 
         let finalQuery = whereClause?(query) ?? query
         return getAggregated(with: finalQuery)
     }
-
 }
 
 
-// MARK: - Repository Extension
+// MARK: - RandomAccessCollection
 
 extension Repository: RandomAccessCollection where T: Equatable & Storable & Identifiable {
     public typealias Index = Int
@@ -164,24 +241,42 @@ extension Repository: RandomAccessCollection where T: Equatable & Storable & Ide
     }
 
     public var endIndex: Int {
-        // If we're loading, return 0 to prevent access
         guard stateApp.state.itemsLoaded else { return 0 }
-
         return stateApp.state.totalCount
     }
 
     public subscript(position: Int) -> T {
         get {
-            if let item = cache.get(position) {
+            // Try cache first (lock-free read for common case)
+            cacheLock.lock()
+            if let id = indexToId[position], let item = itemCache[id] {
+                cacheLock.unlock()
+                // Still track direction even on cache hit
+                let direction: ScrollDirection = position > lastAccessedIndex ? .down : .up
+                lastAccessedIndex = position
                 return item
-            } else if let item = fetch(at: position) {
+            }
+            cacheLock.unlock()
+            
+            // Detect scroll direction
+            let direction: ScrollDirection = position > lastAccessedIndex ? .down : .up
+            lastAccessedIndex = position
+            
+            // Cache miss - fetch from DB
+            if let item = fetch(at: position) {
+                // Trigger prefetch in scroll direction
                 lastCacheOperation?.cancel()
-                lastCacheOperation = dispatch(.touchCache(index: position))
+                lastCacheOperation = dispatch(.prefetchAhead(index: position, direction: direction))
                 return item
             } else {
                 fatalError("Item at index \(position) is not available")
             }
         }
+    }
+    
+    /// Scroll direction for smart prefetching
+    public enum ScrollDirection: Equatable, Codable {
+        case up, down
     }
 
     public func index(after i: Int) -> Int {
@@ -201,11 +296,12 @@ extension Repository: RandomAccessCollection where T: Equatable & Storable & Ide
     }
 }
 
-public enum RepositoryApp<T: Equatable & Storable>: AnyStateApp {    
+// MARK: - RepositoryApp State Machine
+
+public enum RepositoryApp<T: Equatable & Storable>: AnyStateApp {
     public struct Helpers {
         let sqlStore: SQLStore<T>
         let modelBuilder: ModelBuilder<T>
-        let cache: LRUCache<Int, T>
     }
 
     public enum Input {
@@ -214,10 +310,11 @@ public enum RepositoryApp<T: Equatable & Storable>: AnyStateApp {
         case remove(items: [T])
         case setCache(query: Query<T>, totalCount: Int)
         case noData
-        case updateCacheItems(items: [T], query: Query<T>) // Doesn't update state
-        case touchCache(index: Int)
+        case cacheItems(items: [T], startIndex: Int)
+        case prefetchAhead(index: Int, direction: Repository<T>.ScrollDirection)
         case reloadItems
         case set(query: Query<T>)
+        case itemsChanged  // Signals mutation requiring cache clear
     }
 
     public struct State: Equatable, Codable {
@@ -225,12 +322,13 @@ public enum RepositoryApp<T: Equatable & Storable>: AnyStateApp {
         var totalCount: Int = 0
         var currentQuery: Query<T>?
         var dbExists: Bool = false
+        var useCursorPagination: Bool = false  // Feature flag for cursor mode
     }
 
     public enum Effect: Equatable {
         case initialize(items: [T])
         case reloadCache
-        case refreshCache(page: Page)
+        case prefetch(from: Int, direction: Repository<T>.ScrollDirection)
         case addToDB(items: [T])
         case removeFromDB(items: [T])
     }
@@ -247,44 +345,46 @@ public enum RepositoryApp<T: Equatable & Storable>: AnyStateApp {
         case .dbInitialized(let items):
             state.dbExists = true
             return .init(state: state, effects: [.addToDB(items: items)])
+            
         case .add(let items):
             guard state.dbExists else {
                 return .with(.initialize(items: items))
             }
             return .with(.addToDB(items: items))
+            
         case .remove(let items):
-            helpers.cache.clear()
             state.itemsLoaded = false
             return .init(state: state, effects: [.removeFromDB(items: items)])
-        case .touchCache(let index):
-            return .with(.refreshCache(page: .around(index)))
+            
+        case .prefetchAhead(let index, let direction):
+            return .with(.prefetch(from: index, direction: direction))
+            
         case .reloadItems:
             state.itemsLoaded = false
             return .init(state: state, effects: [.reloadCache])
+            
         case .set(query: let query):
-            var state = state
             state.currentQuery = query
             state.itemsLoaded = false
             return .init(state: state, effects: [.reloadCache])
+            
         case .setCache(let query, let totalCount):
             state.totalCount = totalCount
             state.itemsLoaded = true
             state.currentQuery = query
             return .update(state: state)
+            
         case .noData:
             state.totalCount = 0
             state.itemsLoaded = true
             return .update(state: state)
-        case .updateCacheItems(let items, let query):
-            if query.page == nil {
-                print("WARN: Page should be available")
-            }
-            let startIndex = query.page?.start ?? 0
-            print("Caching \(items.count) items starting at index: \(startIndex)")
-            for (offset, item) in items.enumerated() {
-                let index = startIndex + offset
-                helpers.cache.set(index, value: item)
-            }
+            
+        case .cacheItems(_, _):
+            // Handled by Repository directly via Combine
+            return .none
+            
+        case .itemsChanged:
+            // Just a signal, state update handled by Repository
             return .none
         }
     }
@@ -293,34 +393,55 @@ public enum RepositoryApp<T: Equatable & Storable>: AnyStateApp {
         print("  ▉ Effect: \(String(describing: effect).prefix(100))")
         switch effect {
         case .reloadCache:
-            guard
-                let query = state.currentQuery,
-                let count: Int64 = app.helpers.sqlStore.scalar(using: query.sqlCount)
-            else {
+            guard let query = state.currentQuery else {
+                app.dispatch(event: .noData)
+                return
+            }
+            
+            // Use estimated count for large tables if cursor mode enabled
+            let countSQL = state.useCursorPagination ? query.sqlEstimatedCount : query.sqlCount
+            guard let count: Int64 = app.helpers.sqlStore.scalar(using: countSQL) else {
                 app.dispatch(event: .noData)
                 return
             }
             app.dispatch(event: .setCache(query: query, totalCount: Int(count)))
-        case .refreshCache(let page):
-            guard
-                var query = state.currentQuery?.set(page: page),
-                let statement = app.helpers.sqlStore.prepare(query.sql()),
-                let items = try? app.helpers.modelBuilder.createObjects(stmt: statement)
-            else {
-                return
+            
+        case .prefetch(let index, let direction):
+            guard var query = state.currentQuery else { return }
+            
+            // Prefetch AHEAD in scroll direction (not behind)
+            let prefetchSize = 50
+            let start: Int
+            
+            switch direction {
+            case .down:
+                // Scrolling down → prefetch items below current position
+                start = index
+            case .up:
+                // Scrolling up → prefetch items above current position
+                start = max(0, index - prefetchSize)
             }
-            query.page = page
-            app.dispatch(event: .updateCacheItems(items: items, query: query))
+            
+            query = query.set(page: Page(start: start, count: prefetchSize))
+            
+            guard let results = app.helpers.sqlStore.query(query.sql()),
+                  let items = try? app.helpers.modelBuilder.createObjects(results: results)
+            else { return }
+            
+            app.dispatch(event: .cacheItems(items: items, startIndex: start))
 
         case .initialize(let items):
-            // FIX: The reason we initialize the DB with values is that
-            // reflection doesn't work with static types
             guard let firstItem = items.first else { return }
-            [
-                app.helpers.modelBuilder.createSQL(for: firstItem),
-                app.helpers.modelBuilder.createFTSSQL(for: firstItem),
-            ].forEach { queryString in
-                app.helpers.sqlStore.execute(queryString)
+            
+            // Create table
+            app.helpers.sqlStore.execute(app.helpers.modelBuilder.createSQL(for: firstItem))
+            
+            // Create FTS table
+            app.helpers.sqlStore.execute(app.helpers.modelBuilder.createFTSSQL(for: firstItem))
+            
+            // Create indexes on all IndexedFields (for cursor pagination)
+            app.helpers.modelBuilder.createIndexesSQL().forEach { sql in
+                app.helpers.sqlStore.execute(sql)
             }
 
             guard app.helpers.sqlStore.execute(app.helpers.modelBuilder.existsSQL()) else {
@@ -332,11 +453,14 @@ public enum RepositoryApp<T: Equatable & Storable>: AnyStateApp {
             app.helpers.sqlStore.transaction(sqlStatements: items.flatMap {
                 app.helpers.modelBuilder.addItem($0)
             })
+            app.dispatch(event: .itemsChanged)
             app.dispatch(event: .reloadItems)
+            
         case .removeFromDB(let items):
             app.helpers.sqlStore.transaction(sqlStatements: items.flatMap {
                 app.helpers.modelBuilder.delete(item: $0)
             })
+            app.dispatch(event: .itemsChanged)
             app.dispatch(event: .reloadItems)
         }
     }

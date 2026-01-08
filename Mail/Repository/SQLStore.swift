@@ -6,86 +6,58 @@
 //
 
 import Foundation
-import SQLite
 
+/// SQLStore now wraps DatabaseDriver instead of using SQLite directly
+/// This maintains backward compatibility while using the abstraction layer
 class SQLStore<S: Storable> {
 
-    private let db: Connection
+    private let driver: DatabaseDriver
 
     public init?(fullPath: URL? = nil,
                  freshStart: Bool = false) {
 
         let fullPath = fullPath ?? FileManager.getDocumentsDirectory().appendingPathComponent(S.versionedName)
 
-        do {
-            if freshStart {
-                try? FileManager.default.removeItem(at: fullPath)
-            }
-            self.db = try Connection(fullPath.absoluteString)
-            execute("PRAGMA journal_mode=WAL;")
-        }
-        catch {
-            print("Error Initializing Class: \(error.localizedDescription)")
+        guard let sqliteDriver = SQLiteDriver(path: fullPath, freshStart: freshStart) else {
+            print("Error: Could not create SQLite driver")
             return nil
         }
+        
+        self.driver = sqliteDriver
+    }
+    
+    /// Initialize with any DatabaseDriver (for testing)
+    public init(driver: DatabaseDriver) {
+        self.driver = driver
     }
 
     public func scalar<V>(using query: String) -> V? {
-        do {
-            let binding = try db.scalar(query)
-            guard let binding = binding else { return nil }
-            return binding as? V // ?? 0
-        } catch let Result.error(message, _, _) {
-            print("SQLite Error: \(message)")
-            return nil
-        } catch {
-            print("Unknown error: \(error.localizedDescription)")
-            return nil
-        }
+        driver.scalar(query)
     }
 
     @discardableResult
     public func transaction(sqlStatements: [String]) -> Bool {
-        do {
-            try db.transaction {
-                try sqlStatements.forEach { stmt in
-                    try db.run(stmt)
-                }
-            }
-            return true
-        } catch let Result.error(message, _, _) {
-            print("SQLite Error: \(message)")
-            return false
-        } catch {
-            print("Unknown error: \(error.localizedDescription)")
-            return false
-        }
+        driver.transaction(sqlStatements)
     }
 
-    public func prepare(_ query: String) -> Statement? {
-        print("PREPARE: \(query)")
-        do {
-            return try db.prepare(query)
-        } catch let Result.error(message, _, _) {
-            print("SQLite Error: \(message)")
-            return nil
-        } catch {
-            print("Unknown error: \(error.localizedDescription)")
-            return nil
-        }
+    public func query(_ sql: String) -> ResultSet? {
+        print("QUERY: \(sql)")
+        return driver.query(sql)
     }
 
     @discardableResult
     public func execute(_ queryString: String) -> Bool {
-        do {
-            try db.run(queryString)
-            return true
-        } catch let Result.error(message, _, _) {
-            print("SQLite Error: \(message)")
-            return false
-        } catch {
-            print("Unknown error: \(error.localizedDescription)")
-            return false
-        }
+        driver.execute(queryString)
+    }
+}
+
+// MARK: - Backward Compatibility
+
+extension SQLStore {
+    /// Deprecated: Use query() instead - returns ResultSet
+    /// Kept for migration period
+    @available(*, deprecated, message: "Use query() which returns ResultSet instead")
+    public func prepare(_ sql: String) -> ResultSet? {
+        query(sql)
     }
 }

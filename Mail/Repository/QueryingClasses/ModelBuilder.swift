@@ -6,166 +6,78 @@
 //
 
 import Foundation
-import SQLite
 
+/// ModelBuilder is now library-agnostic
+/// - Schema generation delegated to SQLiteSchemaBuilder (in Abstractions/)
+/// - Object mapping uses the Row protocol instead of Statement
 public class ModelBuilder<S: Storable> {
 
-    private let contentTable = Table("content_\(S.versionedName)")
-    private let searchTable = VirtualTable("search_\(S.versionedName)")
+    private let tableName: String
+    private let searchTableName: String
+    private let schemaBuilder: SQLiteSchemaBuilder<S>
+    private let objectMapper: GenericObjectMapper<S>
 
-    private let id = SQLite.Expression<UUID>("id")
-    private let expiresAt = SQLite.Expression<Date?>("expiresAt")
-    private let createdAt = SQLite.Expression<Date?>("createdAt")
-    private let fullObjectData = SQLite.Expression<Data>("fullObjectData")
-    private let fts = SQLite.Expression<String?>("fullTextSearch")
-
-    public init() {}
-
-    public func existsSQL() -> String {
-        contentTable.exists.asSQL()
+    public init() {
+        self.tableName = "content_\(S.versionedName)"
+        self.searchTableName = "search_\(S.versionedName)"
+        self.schemaBuilder = SQLiteSchemaBuilder<S>()
+        self.objectMapper = GenericObjectMapper<S>()
     }
 
+    // MARK: - Query Factories
+    
     public func defaultQuery() -> Query<S> {
-        return Query(itemName: "content_\(S.versionedName)").set(page: Page())
+        Query(itemName: tableName).set(page: Page())
     }
 
     public func searchQuery() -> Query<S> {
-        return Query(itemName: "search_\(S.versionedName)").set(page: Page())
+        Query(itemName: searchTableName).set(page: Page())
     }
 
     public func aggregatedQuery() -> AggregatedQuery<S> {
-        return AggregatedQuery(itemName: "content_\(S.versionedName)")
+        AggregatedQuery(itemName: tableName)
     }
 
-    public func createObjects(stmt: Statement) throws -> [S] {
-        return try stmt.prepareRowIterator().map {
-            return $0[fullObjectData]
-        }.map {
-            try JSONDecoder().decode(S.self, from: $0)
-        }
+    // MARK: - Schema Generation (delegated to SQLiteSchemaBuilder)
+    
+    public func existsSQL() -> String {
+        schemaBuilder.existsSQL()
     }
 
     public func createSQL(for item: S) -> String {
-        let createTable = contentTable.create(block: { b in
-            b.column(id, primaryKey: true)
-            b.column(expiresAt)
-            b.column(createdAt, defaultValue: .now)
-            b.column(fullObjectData)
-
-            let mirror = Mirror(reflecting: item)
-
-            S.IndexedFields.allCases.forEach { key in
-                guard let item = mirror.children.first(where: { $0.label == key.stringValue }), let itemLabel = item.label else {
-                    fatalError("Couldn't find \(key.stringValue)")
-                }
-
-                switch type(of: item.value) {
-                case is Int.Type:
-                    b.column(SQLite.Expression<Int?>(itemLabel))
-                case is Int?.Type:
-                    b.column(SQLite.Expression<Int?>(itemLabel))
-                case is Double.Type:
-                    b.column(SQLite.Expression<Double?>(itemLabel))
-                case is Double?.Type:
-                    b.column(SQLite.Expression<Double?>(itemLabel))
-                case is String.Type:
-                    b.column(SQLite.Expression<String?>(itemLabel))
-                case is String?.Type:
-                    b.column(SQLite.Expression<String?>(itemLabel))
-                case is Date.Type:
-                    b.column(SQLite.Expression<Date?>(itemLabel))
-                case is Date?.Type:
-                    b.column(SQLite.Expression<Date?>(itemLabel))
-                case is UUID?.Type:
-                    b.column(SQLite.Expression<UUID?>(itemLabel))
-                case is UUID.Type:
-                    b.column(SQLite.Expression<UUID?>(itemLabel))
-                default:
-                    break
-                }
-            }
-        })
-
-        return createTable
+        schemaBuilder.createTableSQL(reflecting: item)
     }
 
     public func createFTSSQL(for item: S) -> String {
-        let config = FTS5Config()
-            .column(id, [.unindexed])
-            .column(expiresAt, [.unindexed])
-            .column(createdAt, [.unindexed])
-            .column(fullObjectData, [.unindexed])
+        schemaBuilder.createSearchTableSQL(reflecting: item)
+    }
 
-        let mirror = Mirror(reflecting: item)
-
-        S.IndexedFields.allCases.forEach { key in
-            guard let item = mirror.children.first(where: { $0.label == key.stringValue }), let itemLabel = item.label else {
-                fatalError("Couldn't find \(key.stringValue)")
-            }
-
-            config.column(itemLabel)
-        }
-
-        let createTable = searchTable.create(.FTS5(config))
-        let createIndex = "CREATE UNIQUE INDEX idx_\(S.versionedName)_unique_id ON search_\(S.versionedName)(id);"
-        return createTable + ";" + createIndex
+    // MARK: - Item Operations (delegated to SQLiteSchemaBuilder)
+    
+    public func addItem(_ item: S) -> [String] {
+        [
+            schemaBuilder.insertSQL(for: item),
+            schemaBuilder.insertSearchSQL(for: item)
+        ]
     }
 
     public func delete(item: S) -> [String] {
-        return [
-            contentTable.filter(id == item.id).delete().asSQL(),
-            searchTable.filter(id == item.id).delete().asSQL()
+        [
+            schemaBuilder.deleteSQL(for: item),
+            schemaBuilder.deleteSearchSQL(for: item)
         ]
     }
-
-    public func addItem(_ item: S) -> [String] {
-        let setters = settersSQL(for: item)
-        return [
-            contentTable.insert(or: .replace, setters).asSQL(),
-            searchTable.insert(or: .replace, setters).asSQL()
-        ]
+    
+    // MARK: - Index Creation (for cursor pagination performance)
+    
+    /// SQL statements to create indexes on all IndexedFields
+    public func createIndexesSQL() -> [String] {
+        schemaBuilder.createIndexesSQL()
     }
 
-    private func settersSQL(for item: S) -> [Setter] {
-        var setters: [Setter] = []
-
-        setters.append(id <- item.id)
-
-        if let auditableItem = item as? Expirable {
-            setters.append(expiresAt <- auditableItem.expiresAt)
-        }
-
-        // TODO: Do mirror only for discovery
-        // Also store the Expressions in an array
-        let mirror = Mirror(reflecting: item)
-
-        S.IndexedFields.allCases.forEach { key in
-            guard let item = mirror.children.first(where: { $0.label == key.stringValue }), let itemLabel = item.label else {
-                fatalError("Couldn't find \(key.stringValue)")
-            }
-
-            switch item.value {
-            case let typedItem as Int:
-                setters.append(Expression<Int?>(itemLabel) <- typedItem)
-            case let typedItem as String:
-                setters.append(Expression<String?>(itemLabel) <- typedItem)
-            case let typedItem as Date:
-                setters.append(Expression<Date?>(itemLabel) <- typedItem)
-            case let typedItem as Double:
-                setters.append(Expression<Double?>(itemLabel) <- typedItem)
-            case let typedItem as UUID:
-                setters.append(Expression<UUID?>(itemLabel) <- typedItem)
-            default:
-                break
-            }
-        }
-
-        guard let data = try? JSONEncoder().encode(item) else {
-            fatalError()
-        }
-
-        setters.append(Expression<Data>("fullObjectData") <- data)
-
-        return setters
+    // MARK: - Object Mapping (uses ResultSet abstraction)
+    
+    public func createObjects(results: ResultSet) throws -> [S] {
+        try objectMapper.map(results: results)
     }
 }
