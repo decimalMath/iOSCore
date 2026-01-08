@@ -65,7 +65,12 @@ public struct SQLiteResultSetIterator: IteratorProtocol {
     
     public mutating func next() -> Row? {
         guard let row = iterator.next() else { return nil }
-        let values: [Any?] = (0..<columnNames.count).map { row[$0] }
+        // Extract values, preserving Blob/Data types properly
+        let values: [Any?] = (0..<columnNames.count).map { index -> Any? in
+            guard let binding = row[index] else { return nil }
+            // The binding is already the correct type (Int64, Double, String, Blob, etc.)
+            return binding
+        }
         return SQLiteRow(values: values, columnNames: columnNames)
     }
 }

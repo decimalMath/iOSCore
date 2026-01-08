@@ -116,7 +116,15 @@ public class SQLiteSchemaBuilder<S: Storable>: SchemaBuilder {
             case is UUID.Type, is UUID?.Type:
                 builder.column(SQLite.Expression<UUID?>(label))
             default:
-                break
+                // Handle RawRepresentable enums (String or Int backed)
+                if let stringRawEnum = child.value as? any RawRepresentable,
+                   type(of: stringRawEnum.rawValue) == String.self {
+                    builder.column(SQLite.Expression<String?>(label))
+                } else if let intRawEnum = child.value as? any RawRepresentable,
+                          type(of: intRawEnum.rawValue) == Int.self {
+                    builder.column(SQLite.Expression<Int?>(label))
+                }
+                // If not a known type, skip (won't be indexed)
             }
         }
     }
@@ -139,7 +147,13 @@ public class SQLiteSchemaBuilder<S: Storable>: SchemaBuilder {
             case let v as Date:   setters.append(Expression<Date?>(label) <- v)
             case let v as Double: setters.append(Expression<Double?>(label) <- v)
             case let v as UUID:   setters.append(Expression<UUID?>(label) <- v)
-            default: break
+            default:
+                // Handle RawRepresentable enums (String or Int backed)
+                if let stringRawEnum = child.value as? any RawRepresentable<String> {
+                    setters.append(Expression<String?>(label) <- stringRawEnum.rawValue)
+                } else if let intRawEnum = child.value as? any RawRepresentable<Int> {
+                    setters.append(Expression<Int?>(label) <- intRawEnum.rawValue)
+                }
             }
         }
         

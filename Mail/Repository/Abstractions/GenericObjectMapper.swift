@@ -6,9 +6,9 @@
 //
 
 import Foundation
+import SQLite  // Need this for Blob type
 
 /// Generic object mapper that works with any database driver
-/// No SQLite imports needed - just uses the Row protocol
 public class GenericObjectMapper<S: Storable>: ObjectMapper {
     public typealias Model = S
     
@@ -24,7 +24,14 @@ public class GenericObjectMapper<S: Storable>: ObjectMapper {
     
     public func map(row: Row) throws -> S {
         // The full object is stored as JSON in fullObjectData column
-        guard let data = row["fullObjectData"] as? Data else {
+        // SQLite.swift returns Blob for Data columns
+        let data: Data
+        
+        if let blobData = row["fullObjectData"] as? Blob {
+            data = Data(blobData.bytes)
+        } else if let directData = row["fullObjectData"] as? Data {
+            data = directData
+        } else {
             throw MappingError.missingData(column: "fullObjectData")
         }
         

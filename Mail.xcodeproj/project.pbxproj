@@ -7,6 +7,11 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		19E834892F0F4795001D7DA6 /* SQLiteDriver.swift in Sources */ = {isa = PBXBuildFile; fileRef = 19E834862F0F4795001D7DA6 /* SQLiteDriver.swift */; };
+		19E8348A2F0F4795001D7DA6 /* MockDriver.swift in Sources */ = {isa = PBXBuildFile; fileRef = 19E834852F0F4795001D7DA6 /* MockDriver.swift */; };
+		19E8348B2F0F4795001D7DA6 /* SQLiteSchemaBuilder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 19E834872F0F4795001D7DA6 /* SQLiteSchemaBuilder.swift */; };
+		19E8348C2F0F4795001D7DA6 /* DatabaseDriver.swift in Sources */ = {isa = PBXBuildFile; fileRef = 19E834832F0F4795001D7DA6 /* DatabaseDriver.swift */; };
+		19E8348D2F0F4795001D7DA6 /* GenericObjectMapper.swift in Sources */ = {isa = PBXBuildFile; fileRef = 19E834842F0F4795001D7DA6 /* GenericObjectMapper.swift */; };
 		7E2BAB98262AC2CF005FE7D0 /* SQLStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E2BAB97262AC2CF005FE7D0 /* SQLStore.swift */; };
 		7E4476CA26288A9700099450 /* Page.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E4476C926288A9700099450 /* Page.swift */; };
 		7E652A7926247EA4007B5264 /* PageHelperTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E652A7826247EA4007B5264 /* PageHelperTests.swift */; };
@@ -78,6 +83,11 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		19E834832F0F4795001D7DA6 /* DatabaseDriver.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DatabaseDriver.swift; sourceTree = "<group>"; };
+		19E834842F0F4795001D7DA6 /* GenericObjectMapper.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GenericObjectMapper.swift; sourceTree = "<group>"; };
+		19E834852F0F4795001D7DA6 /* MockDriver.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MockDriver.swift; sourceTree = "<group>"; };
+		19E834862F0F4795001D7DA6 /* SQLiteDriver.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SQLiteDriver.swift; sourceTree = "<group>"; };
+		19E834872F0F4795001D7DA6 /* SQLiteSchemaBuilder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SQLiteSchemaBuilder.swift; sourceTree = "<group>"; };
 		7E2BAB97262AC2CF005FE7D0 /* SQLStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SQLStore.swift; sourceTree = "<group>"; };
 		7E4476C926288A9700099450 /* Page.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Page.swift; sourceTree = "<group>"; };
 		7E652A7826247EA4007B5264 /* PageHelperTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PageHelperTests.swift; sourceTree = "<group>"; };
@@ -148,6 +158,18 @@
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
+		19E834882F0F4795001D7DA6 /* Abstractions */ = {
+			isa = PBXGroup;
+			children = (
+				19E834832F0F4795001D7DA6 /* DatabaseDriver.swift */,
+				19E834842F0F4795001D7DA6 /* GenericObjectMapper.swift */,
+				19E834852F0F4795001D7DA6 /* MockDriver.swift */,
+				19E834862F0F4795001D7DA6 /* SQLiteDriver.swift */,
+				19E834872F0F4795001D7DA6 /* SQLiteSchemaBuilder.swift */,
+			);
+			path = Abstractions;
+			sourceTree = "<group>";
+		};
 		7E4476C426288A4F00099450 /* QueryingClasses */ = {
 			isa = PBXGroup;
 			children = (
@@ -231,6 +253,7 @@
 		7ECB4DA92624181600FB65CE /* Repository */ = {
 			isa = PBXGroup;
 			children = (
+				19E834882F0F4795001D7DA6 /* Abstractions */,
 				BE244DC02CC1AFF500E18C62 /* Tools */,
 				7E4476C426288A4F00099450 /* QueryingClasses */,
 				7ECB4DAA2624184300FB65CE /* Repository.swift */,
@@ -459,6 +482,11 @@
 				7E652A8E2624A55E007B5264 /* ModelBuilder.swift in Sources */,
 				FBF91B112637339F00436090 /* FileManager.swift in Sources */,
 				BE6D5DFF2CFD0F1200F2BBEB /* EmailService.swift in Sources */,
+				19E834892F0F4795001D7DA6 /* SQLiteDriver.swift in Sources */,
+				19E8348A2F0F4795001D7DA6 /* MockDriver.swift in Sources */,
+				19E8348B2F0F4795001D7DA6 /* SQLiteSchemaBuilder.swift in Sources */,
+				19E8348C2F0F4795001D7DA6 /* DatabaseDriver.swift in Sources */,
+				19E8348D2F0F4795001D7DA6 /* GenericObjectMapper.swift in Sources */,
 				BE3D21BF2CD1415700463780 /* AggregatedQuery.swift in Sources */,
 				BE3D21C12CD1565C00463780 /* SQLValue.swift in Sources */,
 				7E85F35B262B5E6000C4F67E /* Storable.swift in Sources */,
