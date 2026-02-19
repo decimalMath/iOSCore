@@ -113,10 +113,14 @@ public class SQLiteDriver: DatabaseDriver {
             try connection.run(sql)
             return true
         } catch let Result.error(message, _, _) {
-            print("SQLite execute error: \(message)")
+            if message.contains("no such table") {
+                print("⏳ Table not yet created (schema builds on first insert): \(message)")
+            } else {
+                print("SQLite execute error: \(message) — SQL: \(sql.prefix(120))")
+            }
             return false
         } catch {
-            print("Execute error: \(error.localizedDescription)")
+            print("Execute error: \(error.localizedDescription) — SQL: \(sql.prefix(120))")
             return false
         }
     }
@@ -144,7 +148,11 @@ public class SQLiteDriver: DatabaseDriver {
             let value = try connection.scalar(sql)
             return value as? T
         } catch {
-            print("Scalar error: \(error.localizedDescription)")
+            if error.localizedDescription.contains("no such table") {
+                print("⏳ Table not yet created (schema builds on first insert), skipping count")
+            } else {
+                print("SQLite scalar error: \(error.localizedDescription) — SQL: \(sql.prefix(120))")
+            }
             return nil
         }
     }

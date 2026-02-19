@@ -53,9 +53,6 @@ struct ConversationListView: View {
             } message: {
                 Text("This action cannot be undone.")
             }
-            .onAppear {
-                stateApp.dispatch(.loadConversations)
-            }
         }
         .onChange(of: messageRepository.stateApp.state) { oldState, newState in
             if !oldState.itemsLoaded && newState.itemsLoaded {

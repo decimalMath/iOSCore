@@ -115,25 +115,30 @@ public class Repository<T: Equatable & Storable>: ObservableObject {
 
         stateApp.dispatch(.set(query: ModelBuilder().defaultQuery()))
 
-        // Observe state changes and notify SwiftUI
         stateApp.lastProcessedInputPublisher()
             .receive(on: RunLoop.main)
             .sink { [weak self] lastInput in
-                guard let self = self else {
-                    print("📭 [\(T.self)] sink fired but self is nil")
-                    return
-                }
-                print("📬 [\(T.self)] sink received: \(String(describing: lastInput).prefix(80))")
+                guard let self = self else { return }
                 switch lastInput {
-                case .setCache(_, let totalCount):
-                    print("📬 [\(T.self)] setCache → totalCount=\(totalCount), calling objectWillChange")
+                case .setCache(let query, _):
                     self.cacheLock.lock()
                     self.indexToId.removeAll()
                     self.loadedRanges.removeAll()
                     self.cacheLock.unlock()
+                    
+                    // Pre-warm: batch-load first page so SwiftUI doesn't hit N+1 individual queries
+                    let warmQuery = query.set(page: Page(start: 0, count: 50))
+                    if let results = self.sqlStore.query(warmQuery.sql()),
+                       let items = try? self.modelBuilder.createObjects(results: results) {
+                        self.cacheItems(items, startingAt: 0)
+                    }
+                    
                     self.objectWillChange.send()
+                case .cacheItems(let items, let startIndex):
+                    self.cacheItems(items, startingAt: startIndex)
+                    let midIndex = startIndex + items.count / 2
+                    self.evictDistantItems(from: midIndex)
                 case .itemsChanged:
-                    print("📬 [\(T.self)] itemsChanged → clearing cache, calling objectWillChange")
                     self.clearCache()
                     self.objectWillChange.send()
                 default:
@@ -244,22 +249,17 @@ extension Repository: RandomAccessCollection where T: Equatable & Storable & Ide
     }
 
     public var endIndex: Int {
-        let loaded = stateApp.state.itemsLoaded
-        let count = stateApp.state.totalCount
-        print("📐 [\(T.self)] endIndex called → itemsLoaded=\(loaded), totalCount=\(count)")
-        guard loaded else { return 0 }
-        return count
+        guard stateApp.state.itemsLoaded else { return 0 }
+        return stateApp.state.totalCount
     }
 
     public subscript(position: Int) -> T {
         get {
-            print("🔎 [\(T.self)] subscript[\(position)] called")
             cacheLock.lock()
             if let id = indexToId[position], let item = itemCache[id] {
                 cacheLock.unlock()
                 let direction: ScrollDirection = position > lastAccessedIndex ? .down : .up
                 lastAccessedIndex = position
-                print("🔎 [\(T.self)] subscript[\(position)] → cache hit")
                 return item
             }
             cacheLock.unlock()
@@ -268,7 +268,6 @@ extension Repository: RandomAccessCollection where T: Equatable & Storable & Ide
             lastAccessedIndex = position
             
             if let item = fetch(at: position) {
-                print("🔎 [\(T.self)] subscript[\(position)] → fetched: \(String(describing: item).prefix(80))")
                 lastCacheOperation?.cancel()
                 lastCacheOperation = dispatch(.prefetchAhead(index: position, direction: direction))
                 return item
@@ -395,12 +394,11 @@ public enum RepositoryApp<T: Equatable & Storable>: AnyStateApp {
         print("  ▉ Effect: \(String(describing: effect).prefix(100))")
         switch effect {
         case .reloadCache:
-            guard let query = state.currentQuery else {
+            guard state.dbExists, let query = state.currentQuery else {
                 app.dispatch(event: .noData)
                 return
             }
             
-            // Use estimated count for large tables if cursor mode enabled
             let countSQL = state.useCursorPagination ? query.sqlEstimatedCount : query.sqlCount
             guard let count: Int64 = app.context.sqlStore.scalar(using: countSQL) else {
                 app.dispatch(event: .noData)
