@@ -341,7 +341,6 @@ public enum RepositoryApp<T: Equatable & Storable>: AnyStateApp {
     }
 
     public static func handle(event: Input, with state: State, and _: Void) -> Next<State, Effect> {
-        print("◦ EVENT: \(String(describing: self) + "." + String(describing: event).prefix(100))")
         var state = state
 
         switch event {
@@ -391,7 +390,6 @@ public enum RepositoryApp<T: Equatable & Storable>: AnyStateApp {
     }
 
     public static func handle(effect: Effect, with state: State, on app: AnyDispatch<Input, EffectContext>) {
-        print("  ▉ Effect: \(String(describing: effect).prefix(100))")
         switch effect {
         case .reloadCache:
             guard state.dbExists, let query = state.currentQuery else {

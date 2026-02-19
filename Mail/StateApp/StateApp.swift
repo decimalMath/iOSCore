@@ -12,6 +12,12 @@ public class StateApp<A: AnyStateApp>: ObservableObject {
     private let queue: DispatchQueue
     public let eventContext: A.EventContext
     public let effectContext: A.EffectContext
+    
+    static var tag: String {
+        String(describing: A.self)
+            .replacingOccurrences(of: "RepositoryApp<", with: "")
+            .replacingOccurrences(of: ">", with: "")
+    }
 
     private lazy var eventOperationQueue: OperationQueue = {
       var queue = OperationQueue()
@@ -48,10 +54,18 @@ public class StateApp<A: AnyStateApp>: ObservableObject {
     
     private func process(event: A.Input) -> Next<A.State, A.Effect> {
         queue.sync {
+            let oldState = state
             let next = A.handle(event: event, with: state, and: eventContext)
             if let newState = next.state, newState != self.state {
                 self.state = newState
             }
+            
+            let stateChanged = next.state != nil && next.state != oldState
+            let delta = stateChanged ? Self.stateDiff(old: oldState, new: self.state) : nil
+            if let delta = delta, !delta.isEmpty {
+                print("  [\(Self.tag)] state: \(delta)")
+            }
+            
             self.lastProcessedInputSubject.send(event)
             return Next(state: next.state ?? self.state, effects: next.effects)
         }
@@ -61,7 +75,7 @@ public class StateApp<A: AnyStateApp>: ObservableObject {
         let app = AnyDispatch(
             closure: { [weak self] (event: A.Input) in
                 guard let self = self else { return Operation() }
-                return self.dispatch(event, "process of (\(logger))")
+                return self.dispatch(event, logger)
             },
             context: self.effectContext
         )
@@ -70,6 +84,25 @@ public class StateApp<A: AnyStateApp>: ObservableObject {
 
     public func lastProcessedInputPublisher() -> AnyPublisher<A.Input, Never> {
         lastProcessedInputSubject.eraseToAnyPublisher()
+    }
+    
+    private static func stateDiff(old: A.State, new: A.State) -> String {
+        let oldMirror = Mirror(reflecting: old)
+        let newMirror = Mirror(reflecting: new)
+        
+        var diffs: [String] = []
+        let oldChildren = Array(oldMirror.children)
+        let newChildren = Array(newMirror.children)
+        
+        for (oldChild, newChild) in zip(oldChildren, newChildren) {
+            let oldDesc = String(describing: oldChild.value)
+            let newDesc = String(describing: newChild.value)
+            if oldDesc != newDesc {
+                let label = oldChild.label ?? "?"
+                diffs.append("\(label): \(oldDesc.prefix(30)) → \(newDesc.prefix(30))")
+            }
+        }
+        return diffs.joined(separator: ", ")
     }
 }
 
@@ -115,21 +148,28 @@ extension StateApp {
         }
 
         override func main() {
+            let eventName = String(describing: event).prefix(100)
+            
             guard let delegate = delegate, isCancelled == false else {
-                print(" ❌ \(event) was cancelled")
+                print("❌ [\(StateApp.tag)] \(eventName) — cancelled")
                 return
             }
 
-            print(" ✅ (\(logger)) -- Stack for -> \(String(describing: event).prefix(100))")
+            print("← [\(StateApp.tag)] \(eventName)  ⸨\(logger)⸩")
             let next = delegate.process(event: event)
 
             guard isCancelled == false else {
-                print(" ❌ \(event) was cancelled")
+                print("❌ [\(StateApp.tag)] \(eventName) — cancelled after processing")
                 return
             }
             
             guard let nextState = next.state else {
                 fatalError("At this point, it shouldn't be nil")
+            }
+            
+            if !next.effects.isEmpty {
+                let names = next.effects.map { String(describing: $0).prefix(60) }
+                print("→ [\(StateApp.tag)] effects: \(names.joined(separator: ", "))")
             }
             
             next.effects.map {
@@ -156,16 +196,20 @@ extension StateApp {
         }
         
         override func main() {
+            let effectName = String(describing: effect).prefix(80)
+            
             guard isCancelled == false else {
-                print(" ❌ Cancel because of effect was cancelled")
+                print("❌ [\(StateApp.tag)] effect \(effectName) — cancelled")
                 return
             }
 
             guard eventOperation.isCancelled == false else {
-                print("Cancelled because \(eventOperation.event) was cancelled")
+                let eventName = String(describing: eventOperation.event).prefix(60)
+                print("❌ [\(StateApp.tag)] effect \(effectName) — parent event \(eventName) cancelled")
                 return
             }
 
+            print("  ⚡[\(StateApp.tag)] \(effectName)")
             delegate?.process(logger, effect: effect, context: context)
         }
     }
