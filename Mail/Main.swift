@@ -21,22 +21,28 @@ struct ContentView: View {
 
         let openAI = OpenAI(configuration: OpenAI.Configuration(token: Config.openAIKey))
 
-        // Handles Sentiment (Maybe remove the message Repository)
-        let helpersAI = SentimentAnalysisApp.Helpers(
+        let sentimentEffectContext = SentimentAnalysisApp.EffectContext(
             openAI: openAI,
             messageRepository: messageRepository,
             conversationRepository: conversationRepository
         )
-        let sentimentApp = StateApp<SentimentAnalysisApp>(.init(), helpers: helpersAI)
+        let sentimentApp = StateApp<SentimentAnalysisApp>(.init(), effectContext: sentimentEffectContext)
         _sentimentApp = StateObject(wrappedValue: sentimentApp)
 
-        // Handles interop between state machines and global state
-        let helpersChat = ChatStateApp.Helpers(
+        let chatEventContext = ChatStateApp.EventContext(
+            conversationQueryBuilder: conversationRepository.modelBuilder,
+            messageQueryBuilder: messageRepository.modelBuilder
+        )
+        let chatEffectContext = ChatStateApp.EffectContext(
             conversationRepository: conversationRepository,
             messageRepository: messageRepository,
             sentimentApp: sentimentApp
         )
-        let chatApp = StateApp<ChatStateApp>(.init(), helpers: helpersChat)
+        let chatApp = StateApp<ChatStateApp>(
+            .init(),
+            eventContext: chatEventContext,
+            effectContext: chatEffectContext
+        )
         _chatApp = StateObject(wrappedValue: chatApp)
 
         Purchases.logLevel = .info
@@ -49,8 +55,7 @@ struct ContentView: View {
             sentimentStateApp: sentimentApp
         )
         
-        // Handles interop between state machines and global state
-        let emailChatHelpers = EmailStateApp.Helpers(
+        let emailEffectContext = EmailStateApp.EffectContext(
             emailService: EmailService(
                 host: "imap.gmail.com",
                 port: 993,
@@ -59,7 +64,7 @@ struct ContentView: View {
             ),
             emailRepository: Repository<Email>()
         )
-        let emailApp = StateApp<EmailStateApp>(.init(), helpers: emailChatHelpers)
+        let emailApp = StateApp<EmailStateApp>(.init(), effectContext: emailEffectContext)
         _emaiStateApp = StateObject(wrappedValue: emailApp)
         
         emailApp.dispatch(.connect)

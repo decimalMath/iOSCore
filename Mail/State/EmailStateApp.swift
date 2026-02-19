@@ -11,8 +11,7 @@ import Combine
 // Define the EmailStateApp
 struct EmailStateApp: AnyStateApp {
 
-    // Define associated types for AnyStateApp
-    struct Helpers {
+    struct EffectContext {
         let emailService: EmailServiceProtocol
         let emailRepository: Repository<Email>
     }
@@ -23,19 +22,20 @@ struct EmailStateApp: AnyStateApp {
         case loadEmailBody(Email)
         case emailsLoaded([Email])
         case emailBodyLoaded(UUID, String)
-        case error(Error)
+        case error(String)
     }
 
-    struct State {
+    struct State: Equatable {
         var isConnected: Bool = false
         var isLoading: Bool = false
-        var error: Error? = nil
+        var errorMessage: String? = nil
     }
 
     enum Effect {
         case connect
         case loadEmails(folder: String)
         case loadEmailBody(Email)
+        case saveEmails([Email])
     }
 
     // Initial State
@@ -43,8 +43,7 @@ struct EmailStateApp: AnyStateApp {
         return State()
     }
 
-    // Handle events
-    static func handle(event: Input, with state: State, and helpers: Helpers) -> Next<State, Effect> {
+    static func handle(event: Input, with state: State) -> Next<State, Effect> {
         var newState = state
         
         switch event {
@@ -61,13 +60,9 @@ struct EmailStateApp: AnyStateApp {
 
         case .emailsLoaded(let emails):
             newState.isLoading = false
-            // Store emails in repository
-            emails.forEach { email in
-                helpers.emailRepository.dispatch(.add(items: [email]))
-            }
-            return .update(state: newState)
-        case .error(let error):
-            newState.error = error
+            return .init(state: newState, effects: [.saveEmails(emails)])
+        case .error(let message):
+            newState.errorMessage = message
             newState.isLoading = false
             return .update(state: newState)
         case .emailBodyLoaded(_, _):
@@ -75,15 +70,14 @@ struct EmailStateApp: AnyStateApp {
         }
     }
 
-    // Handle effects
-    static func handle(effect: Effect, with state: State, on app: AnyDispatch<Input, Helpers>) {
+    static func handle(effect: Effect, with state: State, on app: AnyDispatch<Input, EffectContext>) {
         switch effect {
         case .connect:
-            _ = app.helpers.emailService.connect()
+            _ = app.context.emailService.connect()
                 .sink(
                     receiveCompletion: { completion in
                         if case .failure(let error) = completion {
-                            app.dispatch(event: .error(error))
+                            app.dispatch(event: .error(error.localizedDescription))
                         }
                     },
                     receiveValue: { _ in
@@ -92,11 +86,11 @@ struct EmailStateApp: AnyStateApp {
                 )
             
         case .loadEmails(let folder):
-            _ = app.helpers.emailService.fetchEmails(folder: folder, limit: 50)
+            _ = app.context.emailService.fetchEmails(folder: folder, limit: 50)
                 .sink(
                     receiveCompletion: { completion in
                         if case .failure(let error) = completion {
-                            app.dispatch(event: .error(error))
+                            app.dispatch(event: .error(error.localizedDescription))
                         }
                     },
                     receiveValue: { emails in
@@ -107,19 +101,23 @@ struct EmailStateApp: AnyStateApp {
                     }
                 )
         case .loadEmailBody(let email):
-            _ = app.helpers.emailService.fetchEmailBody(messageId: email.imapUID)
+            _ = app.context.emailService.fetchEmailBody(messageId: email.imapUID)
                 .sink(
                     receiveCompletion: { completion in
                         if case .failure(let error) = completion {
-                            app.dispatch(event: .error(error))
+                            app.dispatch(event: .error(error.localizedDescription))
                         }
                     },
                     receiveValue: { emailBody in
                         var email = email
                         email.body = emailBody
-                        app.helpers.emailRepository.dispatch(.add(items: [email]))
+                        app.context.emailRepository.dispatch(.add(items: [email]))
                     }
                 )
+        case .saveEmails(let emails):
+            emails.forEach { email in
+                app.context.emailRepository.dispatch(.add(items: [email]))
+            }
         }
     }
 }

@@ -52,8 +52,7 @@ public class Repository<T: Equatable & Storable>: ObservableObject {
             return item
         }
         
-        // Fetch from DB
-        var query = stateApp.state.currentQuery ?? stateApp.helpers.modelBuilder.defaultQuery()
+        var query = stateApp.state.currentQuery ?? stateApp.effectContext.modelBuilder.defaultQuery()
         query = query.set(page: Page(start: index, count: 1))
         
         guard let results = sqlStore.query(query.sql()),
@@ -79,7 +78,7 @@ public class Repository<T: Equatable & Storable>: ObservableObject {
         }
         cacheLock.unlock()
         
-        let query = stateApp.helpers.modelBuilder.defaultQuery().addFilter(expression: "id == \"\(id)\"")
+        let query = stateApp.effectContext.modelBuilder.defaultQuery().addFilter(expression: "id == \"\(id)\"")
         return getAll(with: query).first
     }
 
@@ -88,8 +87,8 @@ public class Repository<T: Equatable & Storable>: ObservableObject {
             fatalError("DB Doesn't exist")
         }
 
-        guard let results = stateApp.helpers.sqlStore.query(query.sql()),
-              let items = try? stateApp.helpers.modelBuilder.createObjects(results: results)
+        guard let results = stateApp.effectContext.sqlStore.query(query.sql()),
+              let items = try? stateApp.effectContext.modelBuilder.createObjects(results: results)
         else {
             return []
         }
@@ -108,7 +107,7 @@ public class Repository<T: Equatable & Storable>: ObservableObject {
             .init(
                 dbExists: sqlStore.execute(modelBuilder.existsSQL())
             ),
-            helpers: RepositoryApp<T>.Helpers(
+            effectContext: RepositoryApp<T>.EffectContext(
                 sqlStore: sqlStore,
                 modelBuilder: modelBuilder
             )
@@ -299,7 +298,7 @@ extension Repository: RandomAccessCollection where T: Equatable & Storable & Ide
 // MARK: - RepositoryApp State Machine
 
 public enum RepositoryApp<T: Equatable & Storable>: AnyStateApp {
-    public struct Helpers {
+    public struct EffectContext {
         let sqlStore: SQLStore<T>
         let modelBuilder: ModelBuilder<T>
     }
@@ -337,7 +336,7 @@ public enum RepositoryApp<T: Equatable & Storable>: AnyStateApp {
         return State()
     }
 
-    public static func handle(event: Input, with state: State, and helpers: Helpers) -> Next<State, Effect> {
+    public static func handle(event: Input, with state: State) -> Next<State, Effect> {
         print("◦ EVENT: \(String(describing: self) + "." + String(describing: event).prefix(100))")
         var state = state
 
@@ -380,16 +379,14 @@ public enum RepositoryApp<T: Equatable & Storable>: AnyStateApp {
             return .update(state: state)
             
         case .cacheItems(_, _):
-            // Handled by Repository directly via Combine
             return .none
             
         case .itemsChanged:
-            // Just a signal, state update handled by Repository
             return .none
         }
     }
 
-    public static func handle(effect: Effect, with state: State, on app: AnyDispatch<Input, Helpers>) {
+    public static func handle(effect: Effect, with state: State, on app: AnyDispatch<Input, EffectContext>) {
         print("  ▉ Effect: \(String(describing: effect).prefix(100))")
         switch effect {
         case .reloadCache:
@@ -400,7 +397,7 @@ public enum RepositoryApp<T: Equatable & Storable>: AnyStateApp {
             
             // Use estimated count for large tables if cursor mode enabled
             let countSQL = state.useCursorPagination ? query.sqlEstimatedCount : query.sqlCount
-            guard let count: Int64 = app.helpers.sqlStore.scalar(using: countSQL) else {
+            guard let count: Int64 = app.context.sqlStore.scalar(using: countSQL) else {
                 app.dispatch(event: .noData)
                 return
             }
@@ -424,8 +421,8 @@ public enum RepositoryApp<T: Equatable & Storable>: AnyStateApp {
             
             query = query.set(page: Page(start: start, count: prefetchSize))
             
-            guard let results = app.helpers.sqlStore.query(query.sql()),
-                  let items = try? app.helpers.modelBuilder.createObjects(results: results)
+            guard let results = app.context.sqlStore.query(query.sql()),
+                  let items = try? app.context.modelBuilder.createObjects(results: results)
             else { return }
             
             app.dispatch(event: .cacheItems(items: items, startIndex: start))
@@ -434,31 +431,31 @@ public enum RepositoryApp<T: Equatable & Storable>: AnyStateApp {
             guard let firstItem = items.first else { return }
             
             // Create table
-            app.helpers.sqlStore.execute(app.helpers.modelBuilder.createSQL(for: firstItem))
+            app.context.sqlStore.execute(app.context.modelBuilder.createSQL(for: firstItem))
             
             // Create FTS table
-            app.helpers.sqlStore.execute(app.helpers.modelBuilder.createFTSSQL(for: firstItem))
+            app.context.sqlStore.execute(app.context.modelBuilder.createFTSSQL(for: firstItem))
             
             // Create indexes on all IndexedFields (for cursor pagination)
-            app.helpers.modelBuilder.createIndexesSQL().forEach { sql in
-                app.helpers.sqlStore.execute(sql)
+            app.context.modelBuilder.createIndexesSQL().forEach { sql in
+                app.context.sqlStore.execute(sql)
             }
 
-            guard app.helpers.sqlStore.execute(app.helpers.modelBuilder.existsSQL()) else {
+            guard app.context.sqlStore.execute(app.context.modelBuilder.existsSQL()) else {
                 fatalError("DB non existent (should've been created or been already available)")
             }
             app.dispatch(event: .dbInitialized(items: items))
 
         case .addToDB(let items):
-            app.helpers.sqlStore.transaction(sqlStatements: items.flatMap {
-                app.helpers.modelBuilder.addItem($0)
+            app.context.sqlStore.transaction(sqlStatements: items.flatMap {
+                app.context.modelBuilder.addItem($0)
             })
             app.dispatch(event: .itemsChanged)
             app.dispatch(event: .reloadItems)
             
         case .removeFromDB(let items):
-            app.helpers.sqlStore.transaction(sqlStatements: items.flatMap {
-                app.helpers.modelBuilder.delete(item: $0)
+            app.context.sqlStore.transaction(sqlStatements: items.flatMap {
+                app.context.modelBuilder.delete(item: $0)
             })
             app.dispatch(event: .itemsChanged)
             app.dispatch(event: .reloadItems)

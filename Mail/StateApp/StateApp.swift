@@ -30,15 +30,15 @@ public class CoordinatorStateApp {
 public class StateApp<A: AnyStateApp>: ObservableObject {
 
     @Published private(set) var state: A.State
-    private let lastProcessedInputSubject = PassthroughSubject<A.Input, Never>()  // Broadcasts input events
+    private let lastProcessedInputSubject = PassthroughSubject<A.Input, Never>()
 
     internal var subscriptions = Set<AnyCancellable>()
 
     private weak var delegate: StateApp?
     private let queue: DispatchQueue
-    public let helpers: A.Helpers
+    public let eventContext: A.EventContext
+    public let effectContext: A.EffectContext
 
-    // Streaming channels (optional, depends on AnyStateApp types)
     private(set) var inputChannel: Channel<A.StreamIn>?
     private var outputChannel: Channel<A.StreamOut>?
 
@@ -56,12 +56,17 @@ public class StateApp<A: AnyStateApp>: ObservableObject {
       return queue
     }()
 
-    public init(_ state: A.State = A.initialState(), helpers: A.Helpers, queue: DispatchQueue = DispatchQueue.main) {
+    public init(
+        _ state: A.State = A.initialState(),
+        eventContext: A.EventContext,
+        effectContext: A.EffectContext,
+        queue: DispatchQueue = DispatchQueue.main
+    ) {
         self.state = state
         self.queue = queue
-        self.helpers = helpers
+        self.eventContext = eventContext
+        self.effectContext = effectContext
 
-        // Initialize streaming channels if needed
         if A.StreamIn.self != Never.self {
             inputChannel = Channel<A.StreamIn>()
         }
@@ -79,15 +84,12 @@ public class StateApp<A: AnyStateApp>: ObservableObject {
     
     private func process(event: A.Input) -> Next<A.State, A.Effect> {
         queue.sync {
-            let next = A.handle(event: event, with: state, and: helpers)
-            if let newState = next.state {
+            let next = A.handle(event: event, with: state, and: eventContext)
+            if let newState = next.state, newState != self.state {
                 self.state = newState
-
-                // Check if streaming setup needs to be triggered
                 setupStreamingIfNeeded()
             }
             self.lastProcessedInputSubject.send(event)
-            // For next status, we can have the new one or the untouched one
             return Next(state: next.state ?? self.state, effects: next.effects)
         }
     }
@@ -98,7 +100,7 @@ public class StateApp<A: AnyStateApp>: ObservableObject {
                 guard let self = self else { return Operation() }
                 return self.dispatch(event, "process of (\(logger))")
             },
-            helpers: self.helpers
+            context: self.effectContext
         )
         A.handle(effect: effect, with: context, on: app)
     }
@@ -110,13 +112,12 @@ public class StateApp<A: AnyStateApp>: ObservableObject {
     private func setupStreamingIfNeeded() {
         guard let inputChannel = inputChannel, let outputChannel = outputChannel else { return }
 
-        // Call setupStreaming on the state machine if needed
         if A.needsStreaming(state) {
             A.setupStreaming(
                 inputChannel: inputChannel,
                 outputChannel: outputChannel,
                 with: state,
-                and: helpers
+                and: effectContext
             )
         }
     }
@@ -125,6 +126,16 @@ public class StateApp<A: AnyStateApp>: ObservableObject {
     public func outputChannelPublisher() -> AsyncStream<A.StreamOut>? {
         guard let outputChannel = outputChannel else { return nil }
         return outputChannel.receive()
+    }
+}
+
+extension StateApp where A.EventContext == Void {
+    public convenience init(
+        _ state: A.State = A.initialState(),
+        effectContext: A.EffectContext,
+        queue: DispatchQueue = DispatchQueue.main
+    ) {
+        self.init(state, eventContext: (), effectContext: effectContext, queue: queue)
     }
 }
 
