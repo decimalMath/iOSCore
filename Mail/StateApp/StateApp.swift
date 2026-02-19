@@ -1,32 +1,6 @@
 import Foundation
 import Combine
 
-public class CoordinatorStateApp {
-    private var connectedStateApps: [AnyObject] = [] // Keep a reference to state apps to avoid deallocation
-
-    public func addStateApp<B: AnyStateApp>(_ stateApp: StateApp<B>) {
-        connectedStateApps.append(stateApp)
-    }
-
-    public func connect<AppA: AnyStateApp, AppB: AnyStateApp>(
-        sourceApp: StateApp<AppA>,
-        targetApp: StateApp<AppB>,
-        transform: @escaping (AppA.Input?) -> AppB.Input?
-    ) {
-        sourceApp.lastProcessedInputPublisher()
-            .compactMap { input in
-                transform(input)
-            }
-            .sink { event in
-                targetApp.dispatch(event, "CoordinatorStateApp")
-            }
-            .store(in: &sourceApp.subscriptions)
-
-        // Track the target state app to avoid deallocation
-        addStateApp(targetApp)
-    }
-}
-
 public class StateApp<A: AnyStateApp>: ObservableObject {
 
     @Published private(set) var state: A.State
@@ -136,6 +110,23 @@ extension StateApp where A.EventContext == Void {
         queue: DispatchQueue = DispatchQueue.main
     ) {
         self.init(state, eventContext: (), effectContext: effectContext, queue: queue)
+    }
+}
+
+// MARK: - Composition
+
+extension StateApp {
+    /// Forwards processed inputs from this app to a target app via a pure transform.
+    /// The transform maps this app's Input to the target's Input (or nil to skip).
+    /// Subscriptions are stored on the source app -- no coordinator object needed.
+    public func forward<B: AnyStateApp>(
+        to target: StateApp<B>,
+        transform: @escaping (A.Input) -> B.Input?
+    ) {
+        self.lastProcessedInputPublisher()
+            .compactMap { transform($0) }
+            .sink { target.dispatch($0, "forward") }
+            .store(in: &self.subscriptions)
     }
 }
 

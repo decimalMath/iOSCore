@@ -11,8 +11,6 @@ struct ContentView: View {
     @StateObject private var emaiStateApp: StateApp<EmailStateApp>
 
 
-    private let coordinator: CoordinatorChatStateApp
-
     init() {
         let conversationRepository = Repository<MessageThread>(freshStart: true)
         let messageRepository = Repository<Message>(freshStart: true)
@@ -48,11 +46,10 @@ struct ContentView: View {
         Purchases.logLevel = .info
         Purchases.configure(withAPIKey: "appl_dKAtnCemaGgNFnTLaGbRVXVoLmk")
 
-        coordinator = CoordinatorChatStateApp(
-            chatStateApp: chatApp,
-            conversationStateApp: conversationRepository.stateApp,
-            messageStateApp: messageRepository.stateApp,
-            sentimentStateApp: sentimentApp
+        ChatCoordinator.wire(
+            chatApp: chatApp,
+            messageApp: messageRepository.stateApp,
+            sentimentApp: sentimentApp
         )
         
         let emailEffectContext = EmailStateApp.EffectContext(

@@ -98,7 +98,7 @@ Since `handle(event:)` cannot see `EffectContext`, it physically cannot call `di
 | `handle(event:)` | `State`, `EventContext` | Return new state + effect descriptors |
 | `handle(effect:)` | `State` (snapshot), `EffectContext`, `dispatch()` | I/O, network calls, database writes, dispatch new events |
 
-### Example: ChatStateApp
+### Example
 
 ```swift
 enum ChatStateApp: AnyStateApp {
@@ -168,19 +168,33 @@ This enables debouncing: cancelling the previous `dispatch()` return value befor
 
 ## Composition
 
-### CoordinatorStateApp
+### `forward(to:transform:)`
 
-Connects multiple `StateApp` instances by observing one app's processed inputs and transforming them into another app's inputs:
+State apps are composed via `forward(to:transform:)`, a method on `StateApp` that connects one app's processed inputs to another app's input queue through a pure transform:
 
 ```swift
-coordinator.connect(
-    sourceApp: messageStateApp,
-    targetApp: chatStateApp
-) { input in
+messageApp.forward(to: chatApp) { input in
     switch input {
-    case .setCache(_, _): return .conversationLoaded
-    case .noData:         return .addSampleData
-    default:              return nil
+    case .setCache: return .conversationLoaded
+    case .noData:   return .addSampleData
+    default:        return nil
+    }
+}
+```
+
+This is stateless -- no coordinator object exists at runtime. The subscription lives on the source app's `subscriptions` set. The transform closure is pure: `(SourceInput) -> TargetInput?`.
+
+Wiring is grouped in enum namespaces for organization:
+
+```swift
+enum ChatCoordinator {
+    static func wire(
+        chatApp: StateApp<ChatStateApp>,
+        messageApp: StateApp<RepositoryApp<Message>>,
+        sentimentApp: StateApp<SentimentAnalysisApp>
+    ) {
+        messageApp.forward(to: chatApp) { ... }
+        chatApp.forward(to: sentimentApp) { ... }
     }
 }
 ```
@@ -199,55 +213,80 @@ coordinator.connect(
 
 `Channel<T>` bridges Combine publishers to `AsyncStream` for streaming scenarios (e.g., real-time data feeds between state machines).
 
-## App Assembly (Main.swift)
+## Usage
+
+### Declaring a state machine
 
 ```swift
-// 1. Create repositories (each internally creates StateApp<RepositoryApp<T>>)
-let conversationRepository = Repository<MessageThread>(freshStart: true)
-let messageRepository = Repository<Message>(freshStart: true)
+enum MyFeatureApp: AnyStateApp {
+    // EventContext: pure value types for the event handler (or omit for Void)
+    struct EventContext { ... }
 
-// 2. Create domain state apps with explicit context separation
-let sentimentApp = StateApp<SentimentAnalysisApp>(
-    .init(),
-    effectContext: SentimentAnalysisApp.EffectContext(
-        openAI: openAI,
-        messageRepository: messageRepository,
-        conversationRepository: conversationRepository
-    )
-)
+    // EffectContext: live services for the effect handler
+    struct EffectContext { ... }
 
-let chatApp = StateApp<ChatStateApp>(
-    .init(),
-    eventContext: ChatStateApp.EventContext(
-        conversationQueryBuilder: conversationRepository.modelBuilder,
-        messageQueryBuilder: messageRepository.modelBuilder
-    ),
-    effectContext: ChatStateApp.EffectContext(
-        conversationRepository: conversationRepository,
-        messageRepository: messageRepository,
-        sentimentApp: sentimentApp
-    )
-)
+    enum Input { ... }
+    struct State: Equatable { ... }
+    enum Effect { ... }
 
-// 3. Wire via coordinator
-let coordinator = CoordinatorChatStateApp(
-    chatStateApp: chatApp,
-    conversationStateApp: conversationRepository.stateApp,
-    messageStateApp: messageRepository.stateApp,
-    sentimentStateApp: sentimentApp
-)
-
-// 4. Inject into SwiftUI
-ConversationListView(...)
-    .environmentObject(chatApp)
+    static func handle(event: Input, with state: State, and context: EventContext) -> Next<State, Effect> { ... }
+    static func handle(effect: Effect, with state: State, on app: AnyDispatch<Input, EffectContext>) { ... }
+}
 ```
 
-## State Machines in the Codebase
+Apps with `EventContext = Void` can use the simpler two-argument form:
 
-| File | Declaration | EventContext | EffectContext | Purpose |
-|------|-------------|-------------|--------------|---------|
-| `Repository.swift` | `enum RepositoryApp<T>` | `Void` | sqlStore, modelBuilder | Generic CRUD + query + pagination |
-| `ChatStateApp.swift` | `enum ChatStateApp` | Query builders | Repositories, sentiment app | Conversation selection, messaging |
-| `SentimentAnalysisApp.swift` | `enum SentimentAnalysisApp` | `Void` | OpenAI, repositories | AI analysis pipeline |
-| `EmailStateApp.swift` | `struct EmailStateApp` | `Void` | Email service, repository | IMAP connection + fetch |
-| `CoordinatorChatStateApp.swift` | `class CoordinatorChatStateApp` | — | — | Wires chat, messages, sentiment |
+```swift
+static func handle(event: Input, with state: State) -> Next<State, Effect> { ... }
+```
+
+### Creating a runtime
+
+```swift
+let app = StateApp<MyFeatureApp>(
+    .init(),
+    eventContext: MyFeatureApp.EventContext(...),
+    effectContext: MyFeatureApp.EffectContext(...)
+)
+
+// Or for Void EventContext:
+let app = StateApp<MyFeatureApp>(.init(), effectContext: MyFeatureApp.EffectContext(...))
+```
+
+### Wiring apps together
+
+```swift
+sourceApp.forward(to: targetApp) { input in
+    switch input {
+    case .someEvent: return .correspondingEvent
+    default:         return nil
+    }
+}
+```
+
+### Dispatching events
+
+```swift
+app.dispatch(.someEvent)
+```
+
+`dispatch()` returns an `Operation` that can be cancelled to debounce:
+
+```swift
+previousOperation?.cancel()
+previousOperation = app.dispatch(.prefetch(index: 42))
+```
+
+## Library Boundary
+
+The framework (`StateApp/`) contains only these types and has no external dependencies:
+
+| Type | Role |
+|------|------|
+| `AnyStateApp` | Protocol for declaring state machines |
+| `StateApp<A>` | Generic runtime (threading, state, effects) |
+| `Next<State, Effect>` | Value type returned by pure event handlers |
+| `AnyDispatch<T, C>` | Dispatch + context handle for effect handlers |
+| `Channel<T>` | Combine-to-AsyncStream bridge |
+
+Everything else -- concrete state machines, coordinators, domain wrappers -- is app-level code that imports the framework.
