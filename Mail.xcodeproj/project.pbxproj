@@ -25,9 +25,7 @@
 		7ECB4D842620742E00FB65CE /* MockApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7ECB4D7F2620705300FB65CE /* MockApp.swift */; };
 		7ECB4DA5262417DC00FB65CE /* SQLite in Frameworks */ = {isa = PBXBuildFile; productRef = 7ECB4DA4262417DC00FB65CE /* SQLite */; };
 		7ECB4DAB2624184300FB65CE /* Repository.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7ECB4DAA2624184300FB65CE /* Repository.swift */; };
-		AC77B8C42D01D7CF00A7D731 /* MailCore2 in Frameworks */ = {isa = PBXBuildFile; productRef = AC77B8C32D01D7CF00A7D731 /* MailCore2 */; };
 		BE13B3B52CC6ACCD007A68A8 /* Config.plist in Resources */ = {isa = PBXBuildFile; fileRef = BE13B3B42CC6ACCD007A68A8 /* Config.plist */; };
-		BE13B3B82CC6B02A007A68A8 /* OpenAI in Frameworks */ = {isa = PBXBuildFile; productRef = BE13B3B72CC6B02A007A68A8 /* OpenAI */; };
 		BE1EC9982C9B7276005D8DD8 /* ConversationListView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BE1EC9972C9B7276005D8DD8 /* ConversationListView.swift */; };
 		BE244DBB2CBEB64F00E18C62 /* ChatStateApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = BE244DBA2CBEB64F00E18C62 /* ChatStateApp.swift */; };
 		BE244DBD2CC1256300E18C62 /* LRUCache.swift in Sources */ = {isa = PBXBuildFile; fileRef = BE244DBC2CC1255E00E18C62 /* LRUCache.swift */; };
@@ -43,19 +41,13 @@
 		BE593B1F2CA54D0200508000 /* MessageThread.swift in Sources */ = {isa = PBXBuildFile; fileRef = BE593B1E2CA54D0100508000 /* MessageThread.swift */; };
 		BE593B242CA6D4C500508000 /* ChatBubble.swift in Sources */ = {isa = PBXBuildFile; fileRef = BE593B232CA6D4C300508000 /* ChatBubble.swift */; };
 		BE61430528869984006D3AEB /* Collections.swift in Sources */ = {isa = PBXBuildFile; fileRef = BE61430428869984006D3AEB /* Collections.swift */; };
-		BE6D5DFA2CFD0C2A00F2BBEB /* EmailStateApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = BE6D5DF92CFD0C2600F2BBEB /* EmailStateApp.swift */; };
-		BE6D5DFC2CFD0E4100F2BBEB /* Email.swift in Sources */ = {isa = PBXBuildFile; fileRef = BE6D5DFB2CFD0E4100F2BBEB /* Email.swift */; };
-		BE6D5DFF2CFD0F1200F2BBEB /* EmailService.swift in Sources */ = {isa = PBXBuildFile; fileRef = BE6D5DFD2CFD0F1200F2BBEB /* EmailService.swift */; };
 		BE863352287B1E7E005062DF /* SQLAndModelStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BE863351287B1E7E005062DF /* SQLAndModelStoreTests.swift */; };
 		BE863355287B1EE3005062DF /* DummyStruct.swift in Sources */ = {isa = PBXBuildFile; fileRef = BE863354287B1EE3005062DF /* DummyStruct.swift */; };
 		BE8FE22B29611A1E007A2109 /* Constants.swift in Sources */ = {isa = PBXBuildFile; fileRef = BE8FE22A29611A1E007A2109 /* Constants.swift */; };
 		BEB613382CE7A70400F8F63F /* Message.swift in Sources */ = {isa = PBXBuildFile; fileRef = BEB613372CE7A6FB00F8F63F /* Message.swift */; };
 		BEBE0CED2C985C1F00E4CAFB /* ChatView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BEBE0CEC2C985C1F00E4CAFB /* ChatView.swift */; };
 		BEBEBE8529746B8000E542D5 /* Query.swift in Sources */ = {isa = PBXBuildFile; fileRef = BEBEBE8429746B8000E542D5 /* Query.swift */; };
-		BED58DC92CADC49D003924E3 /* SentimentAnalysisApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = BED58DC82CADC491003924E3 /* SentimentAnalysisApp.swift */; };
 		BED886722CC6AAA100B01DE8 /* Config.swift in Sources */ = {isa = PBXBuildFile; fileRef = BED886712CC6AA9E00B01DE8 /* Config.swift */; };
-		BEEB2E362CBACDC500DEB166 /* RevenueCat in Frameworks */ = {isa = PBXBuildFile; productRef = BEEB2E352CBACDC500DEB166 /* RevenueCat */; };
-		BEEB2E382CBACDC500DEB166 /* RevenueCatUI in Frameworks */ = {isa = PBXBuildFile; productRef = BEEB2E372CBACDC500DEB166 /* RevenueCatUI */; };
 		FBF91B112637339F00436090 /* FileManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = FBF91B102637339F00436090 /* FileManager.swift */; };
 		FBF91B172637355D00436090 /* String.swift in Sources */ = {isa = PBXBuildFile; fileRef = FBF91B162637355D00436090 /* String.swift */; };
 /* End PBXBuildFile section */
@@ -70,17 +62,6 @@
 		};
 /* End PBXContainerItemProxy section */
 
-/* Begin PBXCopyFilesBuildPhase section */
-		AC77B8C52D01D7E600A7D731 /* CopyFiles */ = {
-			isa = PBXCopyFilesBuildPhase;
-			buildActionMask = 2147483647;
-			dstPath = "";
-			dstSubfolderSpec = 10;
-			files = (
-			);
-			runOnlyForDeploymentPostprocessing = 0;
-		};
-/* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
 		19E834832F0F4795001D7DA6 /* DatabaseDriver.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DatabaseDriver.swift; sourceTree = "<group>"; };
@@ -118,16 +99,12 @@
 		BE593B1E2CA54D0100508000 /* MessageThread.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MessageThread.swift; sourceTree = "<group>"; };
 		BE593B232CA6D4C300508000 /* ChatBubble.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatBubble.swift; sourceTree = "<group>"; };
 		BE61430428869984006D3AEB /* Collections.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Collections.swift; sourceTree = "<group>"; };
-		BE6D5DF92CFD0C2600F2BBEB /* EmailStateApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EmailStateApp.swift; sourceTree = "<group>"; };
-		BE6D5DFB2CFD0E4100F2BBEB /* Email.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Email.swift; sourceTree = "<group>"; };
-		BE6D5DFD2CFD0F1200F2BBEB /* EmailService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EmailService.swift; sourceTree = "<group>"; };
 		BE863351287B1E7E005062DF /* SQLAndModelStoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SQLAndModelStoreTests.swift; sourceTree = "<group>"; };
 		BE863354287B1EE3005062DF /* DummyStruct.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DummyStruct.swift; sourceTree = "<group>"; };
 		BE8FE22A29611A1E007A2109 /* Constants.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Constants.swift; sourceTree = "<group>"; };
 		BEB613372CE7A6FB00F8F63F /* Message.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Message.swift; sourceTree = "<group>"; };
 		BEBE0CEC2C985C1F00E4CAFB /* ChatView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatView.swift; sourceTree = "<group>"; };
 		BEBEBE8429746B8000E542D5 /* Query.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Query.swift; sourceTree = "<group>"; };
-		BED58DC82CADC491003924E3 /* SentimentAnalysisApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SentimentAnalysisApp.swift; sourceTree = "<group>"; };
 		BED886712CC6AA9E00B01DE8 /* Config.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Config.swift; sourceTree = "<group>"; };
 		FBF91B102637339F00436090 /* FileManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FileManager.swift; sourceTree = "<group>"; };
 		FBF91B162637355D00436090 /* String.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = String.swift; sourceTree = "<group>"; };
@@ -138,13 +115,9 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				BEEB2E382CBACDC500DEB166 /* RevenueCatUI in Frameworks */,
 				BE3D21BB2CCBD2CD00463780 /* Kingfisher in Frameworks */,
 				7ECB4DA5262417DC00FB65CE /* SQLite in Frameworks */,
-				BE13B3B82CC6B02A007A68A8 /* OpenAI in Frameworks */,
-				BEEB2E362CBACDC500DEB166 /* RevenueCat in Frameworks */,
 				BE3D21B82CCBB26E00463780 /* Opus in Frameworks */,
-				AC77B8C42D01D7CF00A7D731 /* MailCore2 in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -185,7 +158,6 @@
 		7ECB4D3A26205AC600FB65CE = {
 			isa = PBXGroup;
 			children = (
-				BE6D5DFE2CFD0F1200F2BBEB /* Services */,
 				7ECB4D4526205AC600FB65CE /* Mail */,
 				7ECB4D5726205AC700FB65CE /* MailTests */,
 				ACBF03D62D01D577004AADCD /* Frameworks */,
@@ -291,10 +263,8 @@
 		BE3D21C52CDA66D100463780 /* State */ = {
 			isa = PBXGroup;
 			children = (
-				BE6D5DF92CFD0C2600F2BBEB /* EmailStateApp.swift */,
 				BE244DBA2CBEB64F00E18C62 /* ChatStateApp.swift */,
 				BE593B172C9F24EC00508000 /* CoordinatorChatStateApp.swift */,
-				BED58DC82CADC491003924E3 /* SentimentAnalysisApp.swift */,
 			);
 			path = State;
 			sourceTree = "<group>";
@@ -319,18 +289,9 @@
 			path = MessageList;
 			sourceTree = "<group>";
 		};
-		BE6D5DFE2CFD0F1200F2BBEB /* Services */ = {
-			isa = PBXGroup;
-			children = (
-				BE6D5DFD2CFD0F1200F2BBEB /* EmailService.swift */,
-			);
-			path = Services;
-			sourceTree = "<group>";
-		};
 		BE6E0B342CE78F3E002B0E2F /* Models */ = {
 			isa = PBXGroup;
 			children = (
-				BE6D5DFB2CFD0E4100F2BBEB /* Email.swift */,
 				BEB613372CE7A6FB00F8F63F /* Message.swift */,
 				BE593B1E2CA54D0100508000 /* MessageThread.swift */,
 			);
@@ -366,7 +327,6 @@
 				7ECB4D3F26205AC600FB65CE /* Sources */,
 				7ECB4D4026205AC600FB65CE /* Frameworks */,
 				7ECB4D4126205AC600FB65CE /* Resources */,
-				AC77B8C52D01D7E600A7D731 /* CopyFiles */,
 			);
 			buildRules = (
 			);
@@ -375,12 +335,8 @@
 			name = Mail;
 			packageProductDependencies = (
 				7ECB4DA4262417DC00FB65CE /* SQLite */,
-				BEEB2E352CBACDC500DEB166 /* RevenueCat */,
-				BEEB2E372CBACDC500DEB166 /* RevenueCatUI */,
-				BE13B3B72CC6B02A007A68A8 /* OpenAI */,
 				BE3D21B72CCBB26E00463780 /* Opus */,
 				BE3D21BA2CCBD2CD00463780 /* Kingfisher */,
-				AC77B8C32D01D7CF00A7D731 /* MailCore2 */,
 			);
 			productName = Core;
 			productReference = 7ECB4D4326205AC600FB65CE /* Mail.app */;
@@ -434,11 +390,8 @@
 			mainGroup = 7ECB4D3A26205AC600FB65CE;
 			packageReferences = (
 				7ECB4DA3262417DC00FB65CE /* XCRemoteSwiftPackageReference "SQLite.swift" */,
-				BEEB2E342CBACBFB00DEB166 /* XCRemoteSwiftPackageReference "purchases-ios-spm" */,
-				BE13B3B62CC6B02A007A68A8 /* XCRemoteSwiftPackageReference "OpenAI" */,
 				BE3D21B62CCBB26E00463780 /* XCRemoteSwiftPackageReference "swift-opus" */,
 				BE3D21B92CCBD2CD00463780 /* XCRemoteSwiftPackageReference "Kingfisher" */,
-				AC77B8C22D01D7CF00A7D731 /* XCRemoteSwiftPackageReference "mailcore2" */,
 			);
 			productRefGroup = 7ECB4D4426205AC600FB65CE /* Products */;
 			projectDirPath = "";
@@ -477,11 +430,9 @@
 			files = (
 				BE244DBD2CC1256300E18C62 /* LRUCache.swift in Sources */,
 				7E2BAB98262AC2CF005FE7D0 /* SQLStore.swift in Sources */,
-				BE6D5DFA2CFD0C2A00F2BBEB /* EmailStateApp.swift in Sources */,
 				BE8FE22B29611A1E007A2109 /* Constants.swift in Sources */,
 				7E652A8E2624A55E007B5264 /* ModelBuilder.swift in Sources */,
 				FBF91B112637339F00436090 /* FileManager.swift in Sources */,
-				BE6D5DFF2CFD0F1200F2BBEB /* EmailService.swift in Sources */,
 				19E834892F0F4795001D7DA6 /* SQLiteDriver.swift in Sources */,
 				19E8348A2F0F4795001D7DA6 /* MockDriver.swift in Sources */,
 				19E8348B2F0F4795001D7DA6 /* SQLiteSchemaBuilder.swift in Sources */,
@@ -497,7 +448,6 @@
 				BEB613382CE7A70400F8F63F /* Message.swift in Sources */,
 				7ECB4D7626205B2000FB65CE /* AnyStateApp.swift in Sources */,
 				BE593B242CA6D4C500508000 /* ChatBubble.swift in Sources */,
-				BE6D5DFC2CFD0E4100F2BBEB /* Email.swift in Sources */,
 				BEBEBE8529746B8000E542D5 /* Query.swift in Sources */,
 				BE593B182C9F24F000508000 /* CoordinatorChatStateApp.swift in Sources */,
 				BE244DBB2CBEB64F00E18C62 /* ChatStateApp.swift in Sources */,
@@ -508,7 +458,6 @@
 				BE3D21C72CDA7D8C00463780 /* FullScreenImageView.swift in Sources */,
 				7ECB4DAB2624184300FB65CE /* Repository.swift in Sources */,
 				BE593B1F2CA54D0200508000 /* MessageThread.swift in Sources */,
-				BED58DC92CADC49D003924E3 /* SentimentAnalysisApp.swift in Sources */,
 				BEBE0CED2C985C1F00E4CAFB /* ChatView.swift in Sources */,
 				FBF91B172637355D00436090 /* String.swift in Sources */,
 			);
@@ -799,24 +748,8 @@
 				kind = upToNextMajorVersion;
 				minimumVersion = 0.13.3;
 			};
-		};
-		AC77B8C22D01D7CF00A7D731 /* XCRemoteSwiftPackageReference "mailcore2" */ = {
-			isa = XCRemoteSwiftPackageReference;
-			repositoryURL = "https://github.com/jsflax/mailcore2/";
-			requirement = {
-				branch = master;
-				kind = branch;
-			};
-		};
-		BE13B3B62CC6B02A007A68A8 /* XCRemoteSwiftPackageReference "OpenAI" */ = {
-			isa = XCRemoteSwiftPackageReference;
-			repositoryURL = "https://github.com/MacPaw/OpenAI.git";
-			requirement = {
-				kind = upToNextMajorVersion;
-				minimumVersion = 0.3.0;
-			};
-		};
-		BE3D21B62CCBB26E00463780 /* XCRemoteSwiftPackageReference "swift-opus" */ = {
+	};
+	BE3D21B62CCBB26E00463780 /* XCRemoteSwiftPackageReference "swift-opus" */ = {
 			isa = XCRemoteSwiftPackageReference;
 			repositoryURL = "https://github.com/alta/swift-opus";
 			requirement = {
@@ -831,15 +764,7 @@
 				kind = upToNextMajorVersion;
 				minimumVersion = 8.1.0;
 			};
-		};
-		BEEB2E342CBACBFB00DEB166 /* XCRemoteSwiftPackageReference "purchases-ios-spm" */ = {
-			isa = XCRemoteSwiftPackageReference;
-			repositoryURL = "https://github.com/RevenueCat/purchases-ios-spm.git";
-			requirement = {
-				kind = upToNextMajorVersion;
-				minimumVersion = 5.6.0;
-			};
-		};
+	};
 /* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
@@ -847,16 +772,6 @@
 			isa = XCSwiftPackageProductDependency;
 			package = 7ECB4DA3262417DC00FB65CE /* XCRemoteSwiftPackageReference "SQLite.swift" */;
 			productName = SQLite;
-		};
-		AC77B8C32D01D7CF00A7D731 /* MailCore2 */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = AC77B8C22D01D7CF00A7D731 /* XCRemoteSwiftPackageReference "mailcore2" */;
-			productName = MailCore2;
-		};
-		BE13B3B72CC6B02A007A68A8 /* OpenAI */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = BE13B3B62CC6B02A007A68A8 /* XCRemoteSwiftPackageReference "OpenAI" */;
-			productName = OpenAI;
 		};
 		BE3D21B72CCBB26E00463780 /* Opus */ = {
 			isa = XCSwiftPackageProductDependency;
@@ -867,17 +782,7 @@
 			isa = XCSwiftPackageProductDependency;
 			package = BE3D21B92CCBD2CD00463780 /* XCRemoteSwiftPackageReference "Kingfisher" */;
 			productName = Kingfisher;
-		};
-		BEEB2E352CBACDC500DEB166 /* RevenueCat */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = BEEB2E342CBACBFB00DEB166 /* XCRemoteSwiftPackageReference "purchases-ios-spm" */;
-			productName = RevenueCat;
-		};
-		BEEB2E372CBACDC500DEB166 /* RevenueCatUI */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = BEEB2E342CBACBFB00DEB166 /* XCRemoteSwiftPackageReference "purchases-ios-spm" */;
-			productName = RevenueCatUI;
-		};
+	};
 /* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = 7ECB4D3B26205AC600FB65CE /* Project object */;

@@ -13,9 +13,6 @@ public class StateApp<A: AnyStateApp>: ObservableObject {
     public let eventContext: A.EventContext
     public let effectContext: A.EffectContext
 
-    private(set) var inputChannel: Channel<A.StreamIn>?
-    private var outputChannel: Channel<A.StreamOut>?
-
     private lazy var eventOperationQueue: OperationQueue = {
       var queue = OperationQueue()
       queue.name = "Input Events Operation Queue"
@@ -40,13 +37,6 @@ public class StateApp<A: AnyStateApp>: ObservableObject {
         self.queue = queue
         self.eventContext = eventContext
         self.effectContext = effectContext
-
-        if A.StreamIn.self != Never.self {
-            inputChannel = Channel<A.StreamIn>()
-        }
-        if A.StreamOut.self != Never.self {
-            outputChannel = Channel<A.StreamOut>()
-        }
     }
 
     @discardableResult
@@ -61,7 +51,6 @@ public class StateApp<A: AnyStateApp>: ObservableObject {
             let next = A.handle(event: event, with: state, and: eventContext)
             if let newState = next.state, newState != self.state {
                 self.state = newState
-                setupStreamingIfNeeded()
             }
             self.lastProcessedInputSubject.send(event)
             return Next(state: next.state ?? self.state, effects: next.effects)
@@ -81,25 +70,6 @@ public class StateApp<A: AnyStateApp>: ObservableObject {
 
     public func lastProcessedInputPublisher() -> AnyPublisher<A.Input, Never> {
         lastProcessedInputSubject.eraseToAnyPublisher()
-    }
-
-    private func setupStreamingIfNeeded() {
-        guard let inputChannel = inputChannel, let outputChannel = outputChannel else { return }
-
-        if A.needsStreaming(state) {
-            A.setupStreaming(
-                inputChannel: inputChannel,
-                outputChannel: outputChannel,
-                with: state,
-                and: effectContext
-            )
-        }
-    }
-
-    // Expose the output channel for external observation (if needed)
-    public func outputChannelPublisher() -> AsyncStream<A.StreamOut>? {
-        guard let outputChannel = outputChannel else { return nil }
-        return outputChannel.receive()
     }
 }
 
@@ -130,9 +100,8 @@ extension StateApp {
     }
 }
 
-/*
- Extension for Operation. They handle threading.
- */
+// MARK: - Operations
+
 extension StateApp {
     class EventOperation: Operation, @unchecked Sendable {
         public let event: A.Input
@@ -145,8 +114,6 @@ extension StateApp {
             self.delegate = delegate
         }
 
-
-        
         override func main() {
             guard let delegate = delegate, isCancelled == false else {
                 print(" ❌ \(event) was cancelled")
@@ -189,78 +156,17 @@ extension StateApp {
         }
         
         override func main() {
-            // INFO: No one retains this operation, so this
-            //       would never happen
             guard isCancelled == false else {
                 print(" ❌ Cancel because of effect was cancelled")
                 return
             }
 
-            // The effect shouldn't take place if the event that triggered it
-            // was cancelled
             guard eventOperation.isCancelled == false else {
                 print("Cancelled because \(eventOperation.event) was cancelled")
                 return
             }
 
             delegate?.process(logger, effect: effect, context: context)
-        }
-    }
-}
-
-/// A thread-safe channel for streaming and broadcasting messages
-public class Channel<T> {
-    private let newMessage = PassthroughSubject<T, Never>()
-    
-    func send(_ value: T) {
-        newMessage.send(value)
-    }
-    
-    func receive() -> AsyncStream<T> {
-        AsyncStream { continuation in
-            let subscription = newMessage.sink { value in
-                continuation.yield(value)
-            }
-            
-            continuation.onTermination = { _ in
-                subscription.cancel()
-            }
-        }
-    }
-    
-    func publisher() -> AnyPublisher<T, Never> {
-        newMessage.eraseToAnyPublisher()
-    }
-}
-
-
-extension StateApp {
-    var streamInType: Any.Type {
-        return A.StreamIn.self
-    }
-
-    var streamOutType: Any.Type {
-        return A.StreamOut.self
-    }
-
-    func connectTo<B: AnyStateApp>(_ target: StateApp<B>) async throws where A.StreamOut == B.StreamIn {
-        // Link outputChannel to target's inputChannel
-        if let outputChannel = self.outputChannelPublisher(),
-           let inputChannel = target.inputChannel {
-            Task {
-                for await output in outputChannel {
-                    inputChannel.send(output)
-                }
-            }
-        }
-
-        // Optionally observe the final outputs from the target
-        if let outputChannel = target.outputChannelPublisher() {
-            Task {
-                for await output in outputChannel {
-                    print("\(type(of: self)) Output: \(output)")
-                }
-            }
         }
     }
 }

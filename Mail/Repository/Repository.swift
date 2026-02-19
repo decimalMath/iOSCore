@@ -119,17 +119,21 @@ public class Repository<T: Equatable & Storable>: ObservableObject {
         stateApp.lastProcessedInputPublisher()
             .receive(on: RunLoop.main)
             .sink { [weak self] lastInput in
-                guard let self = self else { return }
+                guard let self = self else {
+                    print("📭 [\(T.self)] sink fired but self is nil")
+                    return
+                }
+                print("📬 [\(T.self)] sink received: \(String(describing: lastInput).prefix(80))")
                 switch lastInput {
-                case .setCache(_, _):
-                    // Only clear index mapping, keep item cache (IDs are stable)
+                case .setCache(_, let totalCount):
+                    print("📬 [\(T.self)] setCache → totalCount=\(totalCount), calling objectWillChange")
                     self.cacheLock.lock()
                     self.indexToId.removeAll()
                     self.loadedRanges.removeAll()
                     self.cacheLock.unlock()
                     self.objectWillChange.send()
                 case .itemsChanged:
-                    // Full cache clear on mutations
+                    print("📬 [\(T.self)] itemsChanged → clearing cache, calling objectWillChange")
                     self.clearCache()
                     self.objectWillChange.send()
                 default:
@@ -240,30 +244,31 @@ extension Repository: RandomAccessCollection where T: Equatable & Storable & Ide
     }
 
     public var endIndex: Int {
-        guard stateApp.state.itemsLoaded else { return 0 }
-        return stateApp.state.totalCount
+        let loaded = stateApp.state.itemsLoaded
+        let count = stateApp.state.totalCount
+        print("📐 [\(T.self)] endIndex called → itemsLoaded=\(loaded), totalCount=\(count)")
+        guard loaded else { return 0 }
+        return count
     }
 
     public subscript(position: Int) -> T {
         get {
-            // Try cache first (lock-free read for common case)
+            print("🔎 [\(T.self)] subscript[\(position)] called")
             cacheLock.lock()
             if let id = indexToId[position], let item = itemCache[id] {
                 cacheLock.unlock()
-                // Still track direction even on cache hit
                 let direction: ScrollDirection = position > lastAccessedIndex ? .down : .up
                 lastAccessedIndex = position
+                print("🔎 [\(T.self)] subscript[\(position)] → cache hit")
                 return item
             }
             cacheLock.unlock()
             
-            // Detect scroll direction
             let direction: ScrollDirection = position > lastAccessedIndex ? .down : .up
             lastAccessedIndex = position
             
-            // Cache miss - fetch from DB
             if let item = fetch(at: position) {
-                // Trigger prefetch in scroll direction
+                print("🔎 [\(T.self)] subscript[\(position)] → fetched: \(String(describing: item).prefix(80))")
                 lastCacheOperation?.cancel()
                 lastCacheOperation = dispatch(.prefetchAhead(index: position, direction: direction))
                 return item
@@ -336,7 +341,7 @@ public enum RepositoryApp<T: Equatable & Storable>: AnyStateApp {
         return State()
     }
 
-    public static func handle(event: Input, with state: State) -> Next<State, Effect> {
+    public static func handle(event: Input, with state: State, and _: Void) -> Next<State, Effect> {
         print("◦ EVENT: \(String(describing: self) + "." + String(describing: event).prefix(100))")
         var state = state
 

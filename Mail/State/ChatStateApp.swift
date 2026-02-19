@@ -10,7 +10,6 @@ enum ChatStateApp: AnyStateApp {
     struct EffectContext {
         let conversationRepository: Repository<MessageThread>
         let messageRepository: Repository<Message>
-        let sentimentApp: StateApp<SentimentAnalysisApp>
     }
 
     enum Input {
