@@ -2,7 +2,12 @@ import Foundation
 import SwiftUI
 
 enum ChatStateApp: AnyStateApp {
-    struct Helpers {
+    struct EventContext {
+        let conversationQueryBuilder: ModelBuilder<MessageThread>
+        let messageQueryBuilder: ModelBuilder<Message>
+    }
+
+    struct EffectContext {
         let conversationRepository: Repository<MessageThread>
         let messageRepository: Repository<Message>
         let sentimentApp: StateApp<SentimentAnalysisApp>
@@ -28,72 +33,72 @@ enum ChatStateApp: AnyStateApp {
         case updateConversation(MessageThread)
         case saveSampleData([MessageThread], [Message])
         case checkDataExists
+        case setConversationQuery(Query<MessageThread>)
+        case setMessageQuery(Query<Message>)
+        case saveImportedData(MessageThread, [Message])
     }
 
     static func initialState() -> State {
         return State()
     }
 
-    static func handle(event: Input, with state: State, and helpers: Helpers) -> Next<State, Effect> {
+    static func handle(event: Input, with state: State, and context: EventContext) -> Next<State, Effect> {
         var newState = state
         switch event {
         case .conversationLoaded:
             newState.conversationLoaded = true
             return .update(state: newState)
         case .loadConversations:
-            // Dispatch an event to reload items asynchronously from the repository
-            let query = helpers.conversationRepository.modelBuilder
+            let query = context.conversationQueryBuilder
                 .defaultQuery()
                 .addSort(field: .timestamp, expression: "DESC")
-
-            helpers.conversationRepository.dispatch(.set(query: query))
-
-            return .none
+            return .with(.setConversationQuery(query))
         case .selectConversation(let id):
             newState.selectedConversationId = id
             guard let id = id else { return .update(state: newState) }
-            // Set a query for the messages related to the conversationId
-            let query = helpers.messageRepository.modelBuilder
+            let query = context.messageQueryBuilder
                 .defaultQuery()
                 .addFilter(expression: "conversationId == \"\(id)\"")
                 .addSort(field: .timestamp, expression: "ASC")
-
-            helpers.messageRepository.dispatch(.set(query: query))
-
             newState.conversationLoaded = false
-            return .update(state: newState)
+            return .init(state: newState, effects: [.setMessageQuery(query)])
         case .sendMessage(let content, let conversationId):
-            return .init(state: state, effects: [.saveMessage(content: content, user: "me", role: .me,conversationId: conversationId)])
+            return .init(state: state, effects: [.saveMessage(content: content, user: "me", role: .me, conversationId: conversationId)])
         case .messageSaved(_):
             return .none
         case .addSampleData:
             let (conversations, messages) = generateSampleData()
             return .init(state: state, effects: [.saveSampleData(conversations, messages)])
         case .addImportedData(let conversation, let messages):
-            helpers.conversationRepository.dispatch(.add(items: [conversation]))
-            helpers.messageRepository.dispatch(.add(items: messages))
-            return .none
+            return .with(.saveImportedData(conversation, messages))
         }
     }
 
-    static func handle(effect: Effect, with state: State, on app: AnyDispatch<Input, Helpers>) {
+    static func handle(effect: Effect, with state: State, on app: AnyDispatch<Input, EffectContext>) {
         switch effect {
         case .checkDataExists:
-            let conversationCount = app.helpers.conversationRepository.stateApp.state.totalCount
-            let messagesLoaded = app.helpers.messageRepository.stateApp.state.itemsLoaded
+            let conversationCount = app.context.conversationRepository.stateApp.state.totalCount
+            let messagesLoaded = app.context.messageRepository.stateApp.state.itemsLoaded
 
             if conversationCount == 0 && messagesLoaded {
                 app.dispatch(event: .addSampleData)
             }
         case .saveMessage(let content, let username, let role, let conversationId):
             let message = Message(id: UUID(), role: role, user: username, content: content, timestamp: Date(), conversationId: conversationId)
-            app.helpers.messageRepository.dispatch(.add(items: [message]))
+            app.context.messageRepository.dispatch(.add(items: [message]))
             app.dispatch(event: .messageSaved(message: message))
         case .updateConversation(let conversation):
-            app.helpers.conversationRepository.dispatch(.add(items: [conversation]))
+            app.context.conversationRepository.dispatch(.add(items: [conversation]))
         case .saveSampleData(let conversations, let messages):
-            app.helpers.conversationRepository.dispatch(.add(items: conversations))
-            app.helpers.messageRepository.dispatch(.add(items: messages))
+            app.context.conversationRepository.dispatch(.add(items: conversations))
+            app.context.messageRepository.dispatch(.add(items: messages))
+        case .setConversationQuery(let query):
+            app.context.conversationRepository.dispatch(.set(query: query))
+        case .setMessageQuery(let query):
+            app.context.messageRepository.dispatch(.set(query: query))
+        case .saveImportedData(let conversation, let messages):
+            app.context.conversationRepository.dispatch(.add(items: [conversation]))
+            app.context.messageRepository.dispatch(.add(items: messages))
         }
     }
 

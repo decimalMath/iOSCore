@@ -11,7 +11,7 @@ enum SentimentAnalysisApp: AnyStateApp {
         State()
     }
 
-    struct Helpers {
+    struct EffectContext {
         let openAI: OpenAI
         let messageRepository: Repository<Message>
         let conversationRepository: Repository<MessageThread>
@@ -35,7 +35,7 @@ enum SentimentAnalysisApp: AnyStateApp {
         case createAnalysisMessage(conversationId: UUID, analysis: ConversationAnalysisResponse)
     }
 
-    static func handle(event: Input, with state: State, and helpers: Helpers) -> Next<State, Effect> {
+    static func handle(event: Input, with state: State) -> Next<State, Effect> {
         var newState = state
 
         switch event {
@@ -51,7 +51,7 @@ enum SentimentAnalysisApp: AnyStateApp {
         }
     }
 
-    static func handle(effect: Effect, with state: State, on app: AnyDispatch<Input, Helpers>) {
+    static func handle(effect: Effect, with state: State, on app: AnyDispatch<Input, EffectContext>) {
         switch effect {
         case .analyzeConversation(let conversationId, let messages):
             var messagesParam = messages.toChatCompletionParameters()
@@ -63,7 +63,7 @@ enum SentimentAnalysisApp: AnyStateApp {
 
             Task {
                 do {
-                    let result: ChatResult = try await app.helpers.openAI.chats(query: query)
+                    let result: ChatResult = try await app.context.openAI.chats(query: query)
 
                     guard let message = result.choices.first?.message.content?.string else { return }
 
@@ -81,13 +81,13 @@ enum SentimentAnalysisApp: AnyStateApp {
             }
 
         case .createAnalysisMessage(let conversationId, let analysis):
-            guard var conversation = app.helpers.conversationRepository.getOne(id: conversationId) else {
+            guard var conversation = app.context.conversationRepository.getOne(id: conversationId) else {
                 return
             }
 
             let tags = analysis.sentiment.joined(separator: ", ")
             if !tags.isEmpty { conversation.tags = tags }
-            app.helpers.conversationRepository.dispatch(.add(items: [conversation]))
+            app.context.conversationRepository.dispatch(.add(items: [conversation]))
 
             let analysisMessage = Message(
                 id: UUID(),
@@ -97,17 +97,17 @@ enum SentimentAnalysisApp: AnyStateApp {
                 timestamp: Date(),
                 conversationId: conversationId
             )
-            app.helpers.messageRepository.dispatch(.add(items: [analysisMessage]))
+            app.context.messageRepository.dispatch(.add(items: [analysisMessage]))
 
         case .queryConversation(let conversationId, let message):
 
-            let query = app.helpers.messageRepository.modelBuilder
+            let query = app.context.messageRepository.modelBuilder
                 .defaultQuery()
                 .addFilter(expression: "conversationId == \"\(conversationId)\"")
                 .addSort(field: .timestamp, expression: "ASC")
                 .set(page: Page(start: 0, count: 50))
 
-            let messages = app.helpers.messageRepository.getAll(with: query)
+            let messages = app.context.messageRepository.getAll(with: query)
 
             var messagesParam = messages.toChatCompletionParameters()
             messagesParam.insert(.init(role: .system, content: AISystemQuery.instructions.rawValue)!, at: 0)
@@ -117,7 +117,7 @@ enum SentimentAnalysisApp: AnyStateApp {
 
             Task {
                 do {
-                    let result: ChatResult = try await app.helpers.openAI.chats(query: chatQuery)
+                    let result: ChatResult = try await app.context.openAI.chats(query: chatQuery)
                     guard let message = result.choices.first?.message.content?.string else { return }
 
                     guard let analysisResponse = message.decodeJSON(to: ConversationAnalysisResponse.self) else {

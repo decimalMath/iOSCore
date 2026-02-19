@@ -7,12 +7,12 @@
 
 import Foundation
 
-public struct AnyDispatch<T, H> {
+public struct AnyDispatch<T, C> {
     private let closure: (T) -> Operation
-    let helpers: H
-    init(closure: @escaping (T) -> Operation, helpers: H) {
+    let context: C
+    init(closure: @escaping (T) -> Operation, context: C) {
         self.closure = closure
-        self.helpers = helpers
+        self.context = context
     }
 
     @discardableResult
@@ -21,7 +21,7 @@ public struct AnyDispatch<T, H> {
     }
 }
 
-public class Next<State, Effect> {
+public struct Next<State, Effect> {
     let state: State?
     let effects: [Effect]
 
@@ -44,55 +44,69 @@ public class Next<State, Effect> {
 }
 
 public protocol AnyStateApp {
-    associatedtype Helpers
+    associatedtype EventContext = Void
+    associatedtype EffectContext
     associatedtype Input
-    associatedtype StreamIn = Never   // Streaming data input
-    associatedtype State
+    associatedtype StreamIn = Never
+    associatedtype State: Equatable
     associatedtype Effect
-    associatedtype StreamOut = Never // Represents streaming outputs
+    associatedtype StreamOut = Never
 
-    // Initial state
     static func initialState() -> State
 
-    // Handle discrete input events
+    /// Pure: returns new state + effect descriptors. No side effects allowed.
     static func handle(
         event: Input,
         with state: State,
-        and helpers: Helpers
+        and context: EventContext
     ) -> Next<State, Effect>
 
-    // Handle side effects
+    /// Impure: executes side effects and can dispatch new events.
     static func handle(
         effect: Effect,
         with state: State,
-        on app: AnyDispatch<Self.Input, Self.Helpers>
+        on app: AnyDispatch<Self.Input, Self.EffectContext>
     )
 
-    // Optional: Set up streaming input/output behavior
     static func setupStreaming(
         inputChannel: Channel<StreamIn>,
         outputChannel: Channel<StreamOut>,
         with state: State,
-        and helpers: Helpers
+        and context: EffectContext
     )
 
-    // Determine if the state requires streaming
     static func needsStreaming(_ state: State) -> Bool
 }
 
 public extension AnyStateApp {
-    // Default implementation
     static func needsStreaming(_ state: State) -> Bool {
-        return false // Default: no input requires streaming
+        return false
     }
 
     static func setupStreaming(
         inputChannel: Channel<StreamIn>,
         outputChannel: Channel<StreamOut>,
         with state: State,
-        and helpers: Helpers
+        and context: EffectContext
     ) {
         return
+    }
+}
+
+public extension AnyStateApp where EventContext == Void {
+    static func handle(
+        event: Input,
+        with state: State,
+        and context: Void
+    ) -> Next<State, Effect> {
+        handle(event: event, with: state)
+    }
+
+    static func handle(
+        event: Input,
+        with state: State
+    ) -> Next<State, Effect> {
+        fatalError("Must implement handle(event:with:) or handle(event:with:and:)")
     }
 }
 

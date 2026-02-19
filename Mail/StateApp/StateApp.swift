@@ -1,44 +1,18 @@
 import Foundation
 import Combine
 
-public class CoordinatorStateApp {
-    private var connectedStateApps: [AnyObject] = [] // Keep a reference to state apps to avoid deallocation
-
-    public func addStateApp<B: AnyStateApp>(_ stateApp: StateApp<B>) {
-        connectedStateApps.append(stateApp)
-    }
-
-    public func connect<AppA: AnyStateApp, AppB: AnyStateApp>(
-        sourceApp: StateApp<AppA>,
-        targetApp: StateApp<AppB>,
-        transform: @escaping (AppA.Input?) -> AppB.Input?
-    ) {
-        sourceApp.lastProcessedInputPublisher()
-            .compactMap { input in
-                transform(input)
-            }
-            .sink { event in
-                targetApp.dispatch(event, "CoordinatorStateApp")
-            }
-            .store(in: &sourceApp.subscriptions)
-
-        // Track the target state app to avoid deallocation
-        addStateApp(targetApp)
-    }
-}
-
 public class StateApp<A: AnyStateApp>: ObservableObject {
 
     @Published private(set) var state: A.State
-    private let lastProcessedInputSubject = PassthroughSubject<A.Input, Never>()  // Broadcasts input events
+    private let lastProcessedInputSubject = PassthroughSubject<A.Input, Never>()
 
     internal var subscriptions = Set<AnyCancellable>()
 
     private weak var delegate: StateApp?
     private let queue: DispatchQueue
-    public let helpers: A.Helpers
+    public let eventContext: A.EventContext
+    public let effectContext: A.EffectContext
 
-    // Streaming channels (optional, depends on AnyStateApp types)
     private(set) var inputChannel: Channel<A.StreamIn>?
     private var outputChannel: Channel<A.StreamOut>?
 
@@ -56,12 +30,17 @@ public class StateApp<A: AnyStateApp>: ObservableObject {
       return queue
     }()
 
-    public init(_ state: A.State = A.initialState(), helpers: A.Helpers, queue: DispatchQueue = DispatchQueue.main) {
+    public init(
+        _ state: A.State = A.initialState(),
+        eventContext: A.EventContext,
+        effectContext: A.EffectContext,
+        queue: DispatchQueue = DispatchQueue.main
+    ) {
         self.state = state
         self.queue = queue
-        self.helpers = helpers
+        self.eventContext = eventContext
+        self.effectContext = effectContext
 
-        // Initialize streaming channels if needed
         if A.StreamIn.self != Never.self {
             inputChannel = Channel<A.StreamIn>()
         }
@@ -79,15 +58,12 @@ public class StateApp<A: AnyStateApp>: ObservableObject {
     
     private func process(event: A.Input) -> Next<A.State, A.Effect> {
         queue.sync {
-            let next = A.handle(event: event, with: state, and: helpers)
-            if let newState = next.state {
+            let next = A.handle(event: event, with: state, and: eventContext)
+            if let newState = next.state, newState != self.state {
                 self.state = newState
-
-                // Check if streaming setup needs to be triggered
                 setupStreamingIfNeeded()
             }
             self.lastProcessedInputSubject.send(event)
-            // For next status, we can have the new one or the untouched one
             return Next(state: next.state ?? self.state, effects: next.effects)
         }
     }
@@ -98,7 +74,7 @@ public class StateApp<A: AnyStateApp>: ObservableObject {
                 guard let self = self else { return Operation() }
                 return self.dispatch(event, "process of (\(logger))")
             },
-            helpers: self.helpers
+            context: self.effectContext
         )
         A.handle(effect: effect, with: context, on: app)
     }
@@ -110,13 +86,12 @@ public class StateApp<A: AnyStateApp>: ObservableObject {
     private func setupStreamingIfNeeded() {
         guard let inputChannel = inputChannel, let outputChannel = outputChannel else { return }
 
-        // Call setupStreaming on the state machine if needed
         if A.needsStreaming(state) {
             A.setupStreaming(
                 inputChannel: inputChannel,
                 outputChannel: outputChannel,
                 with: state,
-                and: helpers
+                and: effectContext
             )
         }
     }
@@ -125,6 +100,33 @@ public class StateApp<A: AnyStateApp>: ObservableObject {
     public func outputChannelPublisher() -> AsyncStream<A.StreamOut>? {
         guard let outputChannel = outputChannel else { return nil }
         return outputChannel.receive()
+    }
+}
+
+extension StateApp where A.EventContext == Void {
+    public convenience init(
+        _ state: A.State = A.initialState(),
+        effectContext: A.EffectContext,
+        queue: DispatchQueue = DispatchQueue.main
+    ) {
+        self.init(state, eventContext: (), effectContext: effectContext, queue: queue)
+    }
+}
+
+// MARK: - Composition
+
+extension StateApp {
+    /// Forwards processed inputs from this app to a target app via a pure transform.
+    /// The transform maps this app's Input to the target's Input (or nil to skip).
+    /// Subscriptions are stored on the source app -- no coordinator object needed.
+    public func forward<B: AnyStateApp>(
+        to target: StateApp<B>,
+        transform: @escaping (A.Input) -> B.Input?
+    ) {
+        self.lastProcessedInputPublisher()
+            .compactMap { transform($0) }
+            .sink { target.dispatch($0, "forward") }
+            .store(in: &self.subscriptions)
     }
 }
 
