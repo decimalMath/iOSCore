@@ -8,7 +8,6 @@ public class StateApp<A: AnyStateApp>: ObservableObject {
 
     private var subscriptions = Set<AnyCancellable>()
 
-    private weak var delegate: StateApp?
     private let queue: DispatchQueue
     package let eventContext: A.EventContext
     package let effectContext: A.EffectContext
@@ -128,7 +127,9 @@ extension StateApp {
     ) {
         self.lastProcessedInputPublisher()
             .compactMap { transform($0) }
-            .sink { target.dispatch($0, "forward") }
+            .sink { [weak target] input in
+                target?.dispatch(input, "forward")
+            }
             .store(in: &self.subscriptions)
     }
 }
