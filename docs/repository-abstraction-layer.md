@@ -2,7 +2,7 @@
 
 ## Overview
 
-This document covers the refactoring of the `Repository` system to decouple it from the SQLite.swift library, improve cache behavior for large datasets, and add cursor-based pagination support.
+This document covers the `Repository` system in the **Storage** module of the iOSCore package. It decouples from SQLite.swift via a protocol abstraction, uses ID-based caching for large datasets, and supports cursor-based pagination.
 
 ## Problem
 
@@ -17,16 +17,17 @@ The original Repository had tight coupling to SQLite.swift throughout:
 
 ## Solution
 
-### 1. Database Abstraction Layer (`Abstractions/`)
+### 1. Database Abstraction Layer (`Storage/Abstractions/`)
 
-We introduced a set of protocols that isolate all SQLite-specific code:
+Protocols isolate all SQLite-specific code:
 
 ```
-DatabaseDriver.swift        Core protocols (Row, ResultSet, DatabaseDriver, SchemaBuilder, ObjectMapper)
-SQLiteDriver.swift          SQLite implementation of DatabaseDriver
-SQLiteSchemaBuilder.swift   All SQLite DSL code (Table, Expression, Setter, FTS5Config)
-GenericObjectMapper.swift   Row -> Object mapping (library-agnostic)
-MockDriver.swift            In-memory driver for unit testing
+Sources/Storage/Abstractions/
+  DatabaseDriver.swift        Core protocols (Row, ResultSet, DatabaseDriver, SchemaBuilder, ObjectMapper)
+  SQLiteDriver.swift          SQLite implementation of DatabaseDriver
+  SQLiteSchemaBuilder.swift   All SQLite DSL code (Table, Expression, Setter, FTS5Config)
+  GenericObjectMapper.swift   Row -> Object mapping (library-agnostic)
+  MockDriver.swift            In-memory driver for unit testing
 ```
 
 #### Key Protocols
@@ -174,15 +175,17 @@ if let stringRawEnum = child.value as? any RawRepresentable<String> {
 
 ## Testing
 
-With `MockDriver`, repositories can be tested without SQLite:
+With `MockDriver`, repositories can be tested without SQLite. Table names follow `content_{TypeVersionedName}` (e.g. `content_Person_0`):
 
 ```swift
 let mock = MockDriver()
-mock.seed(table: "content_Email_0", rows: [
-    ["id": UUID(), "fullObjectData": try! JSONEncoder().encode(testEmail)]
+mock.seed(table: "content_Person_0", rows: [
+    ["id": uuidString, "fullObjectData": try! JSONEncoder().encode(testPerson)]
 ])
-let store = SQLStore<Email>(driver: mock)
+let store = SQLStore<Person>(driver: mock)
 ```
+
+The package includes performance tests (`PerformanceTests`) that assert bulk add and subscript access latency.
 
 ## Performance
 

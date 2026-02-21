@@ -1,68 +1,137 @@
-# iOSCore - Storage library for large offline collections
+# iOSCore
 
-iOSCore is a lightweight library for storing codable objects in a local database on iOS devices. With iOSCore, you can easily persist your data model objects and retrieve them with just a few lines of code. The library handles large, searchable collections in a seamless manner through a caching mechanism that allows maximum performance while having low memory footprint. The collection can be filtered and sorted according to a specified query. 
+A Swift package providing two libraries: **StateApp** (unidirectional state machine framework) and **Storage** (repository layer for large offline collections).
 
-## Features
+## Package Structure
 
-- Simple API for storing and retrieving codable objects
-- Works with any type that conforms to the `Codable` protocol
-- Written in Swift
+```
+iOSCore/
+├── Sources/
+│   ├── StateApp/     # Pure state machine runtime (zero dependencies)
+│   └── Storage/      # Repository, SQLStore, ModelBuilder (depends on StateApp + SQLite.swift)
+└── Tests/
+    └── StorageTests/
+```
 
-## Usage
-
-Here is an example of how to use iOSCore to store and retrieve an object:
+## Adding to Your Project
 
 ```swift
-import iOSCore
+// In Package.swift
+dependencies: [
+    .package(path: "../iOSCore"),  // or URL for remote
+],
+targets: [
+    .target(
+        name: "YourApp",
+        dependencies: [
+            .product(name: "StateApp", package: "iOSCore"),
+            .product(name: "Storage", package: "iOSCore"),
+        ]
+    ),
+]
+```
 
-struct Movie: Storable, Equatable {
-    let title: String
-    let year: Int
-    let cast: [String]
-    let genres: [String]
-    
-    var id: String {
-        title + "\(year)" + "\(genres)" + "\(cast)"
+## StateApp
+
+A unidirectional state machine runtime inspired by Elm/Redux. See [docs/stateapp-framework.md](docs/stateapp-framework.md) for details.
+
+```swift
+import StateApp
+
+enum MyApp: AnyStateApp {
+    enum Input { case load }
+    struct State: Equatable { var loaded = false }
+    enum Effect { case fetch }
+
+    static func initialState() -> State { State() }
+    static func handle(event: Input, with state: State, and _: Void) -> Next<State, Effect> {
+        switch event {
+        case .load: return .update(state: State(loaded: true))  // or .with(.fetch) for effects
+        }
     }
-
-    enum IndexedFields: IndexableKeys {
-        case title, year
+    static func handle(effect: Effect, with state: State, on app: AnyDispatch<Input, Void>) {
+        // Side effects go here; dispatch new events as needed
     }
 }
 
-let repo = Repository<Movie>()
-
-// Handles caching internally
-let movie = repo.get(itemAt: 0)
+let app = StateApp<MyApp>(.init(), effectContext: ())
+app.dispatch(.load)
 ```
 
-How to change the default filtering or sorting:
+## Storage
+
+Repository layer for storing codable objects in SQLite with caching, prefetching, and query support.
+
+### Basic Usage
 
 ```swift
+import Storage
 
-// Take default query
-let query = repo.stateApp.helpers.modelBuilder.cleanQuery()
+struct Movie: Storable, Equatable {
+    static var version: Int = 0
+    let id: UUID
+    let title: String
+    let year: Int
 
-// You can sort or filter by the specified indexed keys
-query.addSort(field: .year, expression: "DESC")
-query.addFilter(field: .title, expression: "like %wind%")
+    init(id: UUID = UUID(), title: String, year: Int) {
+        self.id = id
+        self.title = title
+        self.year = year
+    }
 
-// Set and lock the query for reads
+    enum IndexedFields: IndexableKeys { case title, year }
+}
+
+let repo = Repository<Movie>(freshStart: false)
+
+// Add items
+repo.dispatch(.add(items: [Movie(title: "Inception", year: 2010)]))
+
+// Access via subscript (RandomAccessCollection)
+let movie = repo[0]
+
+// Or fetch by ID
+let one = repo.getOne(id: someUUID)
+```
+
+### Query, Filter, Sort
+
+```swift
+// Get default query and customize
+var query = repo.defaultQuery()
+    .addSort(field: .year, expression: "DESC")
+    .addFilter(expression: "title LIKE '%wind%'")
+
 repo.dispatch(.set(query: query))
 
+// After state updates, access via subscript
+for i in 0..<repo.count {
+    let movie = repo[i]
+}
 ```
 
-How to add items:
+### Composition with StateApp
 
 ```swift
-// Parse or create items
-let items = [Movie(...), Movie(...)]
-
-// Dispatch async adding
-repo.dispatch(.add(items: items))
+// Forward repository events to another state app
+messageRepo.forward(to: chatApp) { input in
+    switch input {
+    case .setCache: return .conversationLoaded
+    case .noData:   return .addSampleData
+    default:        return nil
+    }
+}
 ```
+
+## Demo App
+
+The `Mail/` directory contains a demo app that uses both StateApp and Storage for a conversation/message UI. Build and run with Xcode.
+
+## Requirements
+
+- iOS 17+ / macOS 14+
+- Swift 5.9+
 
 ## License
 
-iOSCore is released under the MIT license. See LICENSE for details.
-
+MIT. See LICENSE for details.
