@@ -1,20 +1,17 @@
-//
-//  DummyStruct.swift
-//  CoreTests
-//
-//  Created by LL on 7/10/22.
-//
-
 import Foundation
-@testable import Core
+@testable import Storage
 
 struct Person: Storable, Equatable {
     static var version: Int = 0
 
+    let id: UUID
     let name: String
     let age: Int
-    var id: String {
-        "\(name)\(age)"
+
+    init(name: String, age: Int) {
+        self.id = UUID()
+        self.name = name
+        self.age = age
     }
 
     enum IndexedFields: IndexableKeys {

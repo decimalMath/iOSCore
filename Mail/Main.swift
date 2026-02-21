@@ -1,5 +1,7 @@
 import SwiftUI
 import Combine
+import StateApp
+import Storage
 
 struct ContentView: View {
     @StateObject private var chatApp: StateApp<ChatStateApp>
@@ -13,8 +15,8 @@ struct ContentView: View {
         _messageRepository = StateObject(wrappedValue: messageRepository)
 
         let chatEventContext = ChatStateApp.EventContext(
-            conversationQueryBuilder: conversationRepository.modelBuilder,
-            messageQueryBuilder: messageRepository.modelBuilder
+            defaultConversationQuery: conversationRepository.defaultQuery(),
+            defaultMessageQuery: messageRepository.defaultQuery()
         )
         let chatEffectContext = ChatStateApp.EffectContext(
             conversationRepository: conversationRepository,
@@ -29,7 +31,7 @@ struct ContentView: View {
 
         ChatCoordinator.wire(
             chatApp: chatApp,
-            messageApp: messageRepository.stateApp
+            messageRepo: messageRepository
         )
     }
 

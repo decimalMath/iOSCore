@@ -1,4 +1,5 @@
 import Foundation
+import Storage
 
 // Role can be in a thread or in a message
 enum Role: String, Codable {

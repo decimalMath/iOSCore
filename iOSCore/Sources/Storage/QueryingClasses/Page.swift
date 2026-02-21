@@ -9,8 +9,8 @@ import Foundation
 
 public struct Page: Codable, Equatable {
 
-    let start: Int
-    let count: Int
+    public let start: Int
+    public let count: Int
 
     public init(start: Int = 0, count: Int? = nil) {
         self.start = start
@@ -29,7 +29,7 @@ public struct Page: Codable, Equatable {
         "LIMIT \(start), \(count)"
     }
 
-    func contains(index: Int) -> Bool {
+    public func contains(index: Int) -> Bool {
         return (start...(start+count)).contains(index)
     }
 

@@ -1,10 +1,12 @@
 import Foundation
 import SwiftUI
+import StateApp
+import Storage
 
 enum ChatStateApp: AnyStateApp {
     struct EventContext {
-        let conversationQueryBuilder: ModelBuilder<MessageThread>
-        let messageQueryBuilder: ModelBuilder<Message>
+        let defaultConversationQuery: Query<MessageThread>
+        let defaultMessageQuery: Query<Message>
     }
 
     struct EffectContext {
@@ -48,15 +50,13 @@ enum ChatStateApp: AnyStateApp {
             newState.conversationLoaded = true
             return .update(state: newState)
         case .loadConversations:
-            let query = context.conversationQueryBuilder
-                .defaultQuery()
+            let query = context.defaultConversationQuery
                 .addSort(field: .timestamp, expression: "DESC")
             return .with(.setConversationQuery(query))
         case .selectConversation(let id):
             newState.selectedConversationId = id
             guard let id = id else { return .update(state: newState) }
-            let query = context.messageQueryBuilder
-                .defaultQuery()
+            let query = context.defaultMessageQuery
                 .addFilter(expression: "conversationId == \"\(id)\"")
                 .addSort(field: .timestamp, expression: "ASC")
             newState.conversationLoaded = false
@@ -76,8 +76,8 @@ enum ChatStateApp: AnyStateApp {
     static func handle(effect: Effect, with state: State, on app: AnyDispatch<Input, EffectContext>) {
         switch effect {
         case .checkDataExists:
-            let conversationCount = app.context.conversationRepository.stateApp.state.totalCount
-            let messagesLoaded = app.context.messageRepository.stateApp.state.itemsLoaded
+            let conversationCount = app.context.conversationRepository.repositoryState.totalCount
+            let messagesLoaded = app.context.messageRepository.repositoryState.itemsLoaded
 
             if conversationCount == 0 && messagesLoaded {
                 app.dispatch(event: .addSampleData)

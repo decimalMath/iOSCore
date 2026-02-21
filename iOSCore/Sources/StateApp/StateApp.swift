@@ -3,15 +3,15 @@ import Combine
 
 public class StateApp<A: AnyStateApp>: ObservableObject {
 
-    @Published private(set) var state: A.State
+    @Published public private(set) var state: A.State
     private let lastProcessedInputSubject = PassthroughSubject<A.Input, Never>()
 
-    internal var subscriptions = Set<AnyCancellable>()
+    private var subscriptions = Set<AnyCancellable>()
 
     private weak var delegate: StateApp?
     private let queue: DispatchQueue
-    public let eventContext: A.EventContext
-    public let effectContext: A.EffectContext
+    package let eventContext: A.EventContext
+    package let effectContext: A.EffectContext
     
     static var tag: String {
         String(describing: A.self)
@@ -137,7 +137,7 @@ extension StateApp {
 
 extension StateApp {
     class EventOperation: Operation, @unchecked Sendable {
-        public let event: A.Input
+        let event: A.Input
         private weak var delegate: StateApp<A>?
         private let logger: String
 

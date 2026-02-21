@@ -35,7 +35,7 @@ public protocol Versionable {
     static var versionedName: String { get }
 }
 
-extension Versionable {
+public extension Versionable {
     static var versionedName: String {
         "\(String(describing: self))_\(String(version))"
     }
