@@ -87,7 +87,7 @@ let sentimentApp = StateApp<SentimentAnalysisApp>(
 The framework enforces purity of `handle(event:)` at the type level through the `EventContext` / `EffectContext` split:
 
 - **`EventContext`** is passed to the event handler. It should contain only pure, read-only value types (query builders, configuration). Apps that need no context at all use the default `EventContext = Void` and implement `handle(event:with:)` (two-argument form).
-- **`EffectContext`** is passed to the effect handler via `AnyDispatch.helpers`. It carries live services, repositories, and anything that performs I/O.
+- **`EffectContext`** is passed to the effect handler via `AnyDispatch.context`. It carries live services, repositories, and anything that performs I/O.
 
 Since `handle(event:)` cannot see `EffectContext`, it physically cannot call `dispatch()` on repositories or perform network requests. This is enforced by the compiler, not by convention.
 
@@ -103,22 +103,20 @@ Since `handle(event:)` cannot see `EffectContext`, it physically cannot call `di
 ```swift
 enum ChatStateApp: AnyStateApp {
     struct EventContext {
-        let conversationQueryBuilder: ModelBuilder<MessageThread>
-        let messageQueryBuilder: ModelBuilder<Message>
+        let defaultConversationQuery: Query<MessageThread>
+        let defaultMessageQuery: Query<Message>
     }
 
     struct EffectContext {
         let conversationRepository: Repository<MessageThread>
         let messageRepository: Repository<Message>
-        let sentimentApp: StateApp<SentimentAnalysisApp>
     }
 
     // Pure — builds a query descriptor using EventContext, returns it as an effect
     static func handle(event: Input, with state: State, and context: EventContext) -> Next<State, Effect> {
         switch event {
         case .loadConversations:
-            let query = context.conversationQueryBuilder
-                .defaultQuery()
+            let query = context.defaultConversationQuery
                 .addSort(field: .timestamp, expression: "DESC")
             return .with(.setConversationQuery(query))
         // ...
@@ -170,10 +168,10 @@ This enables debouncing: cancelling the previous `dispatch()` return value befor
 
 ### `forward(to:transform:)`
 
-State apps are composed via `forward(to:transform:)`, a method on `StateApp` that connects one app's processed inputs to another app's input queue through a pure transform:
+State apps are composed via `forward(to:transform:)`, which connects one app's processed inputs to another app's input queue through a pure transform. `Repository` exposes this via `repo.forward(to: targetApp) { ... }`:
 
 ```swift
-messageApp.forward(to: chatApp) { input in
+messageRepo.forward(to: chatApp) { input in
     switch input {
     case .setCache: return .conversationLoaded
     case .noData:   return .addSampleData
@@ -182,7 +180,7 @@ messageApp.forward(to: chatApp) { input in
 }
 ```
 
-This is stateless -- no coordinator object exists at runtime. The subscription lives on the source app's `subscriptions` set. The transform closure is pure: `(SourceInput) -> TargetInput?`.
+This is stateless — no coordinator object exists at runtime. The subscription lives on the source. The transform closure is pure: `(SourceInput) -> TargetInput?`.
 
 Wiring is grouped in enum namespaces for organization:
 
@@ -190,11 +188,15 @@ Wiring is grouped in enum namespaces for organization:
 enum ChatCoordinator {
     static func wire(
         chatApp: StateApp<ChatStateApp>,
-        messageApp: StateApp<RepositoryApp<Message>>,
-        sentimentApp: StateApp<SentimentAnalysisApp>
+        messageRepo: Repository<Message>
     ) {
-        messageApp.forward(to: chatApp) { ... }
-        chatApp.forward(to: sentimentApp) { ... }
+        messageRepo.forward(to: chatApp) { input in
+            switch input {
+            case .setCache: return .conversationLoaded
+            case .noData:   return .addSampleData
+            default:        return nil
+            }
+        }
     }
 }
 ```
@@ -208,10 +210,6 @@ enum ChatCoordinator {
 - **`RandomAccessCollection` conformance** for direct use in SwiftUI lists
 
 `RepositoryApp` itself is a pure state machine with `EventContext = Void` — its event handler only does state transitions. All database I/O lives in effects.
-
-### Channel
-
-`Channel<T>` bridges Combine publishers to `AsyncStream` for streaming scenarios (e.g., real-time data feeds between state machines).
 
 ## Usage
 
@@ -287,6 +285,5 @@ The framework (`StateApp/`) contains only these types and has no external depend
 | `StateApp<A>` | Generic runtime (threading, state, effects) |
 | `Next<State, Effect>` | Value type returned by pure event handlers |
 | `AnyDispatch<T, C>` | Dispatch + context handle for effect handlers |
-| `Channel<T>` | Combine-to-AsyncStream bridge |
 
-Everything else -- concrete state machines, coordinators, domain wrappers -- is app-level code that imports the framework.
+Everything else — concrete state machines, coordinators, domain wrappers — is app-level code that imports the framework.
