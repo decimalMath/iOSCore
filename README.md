@@ -18,7 +18,7 @@ iOSCore/
 ```swift
 // In Package.swift
 dependencies: [
-    .package(path: "../iOSCore"),  // or URL for remote
+    .package(url: "https://github.com/decimalMath/iOSCore.git", branch: "main"),
 ],
 targets: [
     .target(
