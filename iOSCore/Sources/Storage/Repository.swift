@@ -7,6 +7,7 @@
 
 import Foundation
 import Combine
+import StateApp
 
 // NOTE: No SQLite import needed - Repository is now library-agnostic
 
@@ -15,9 +16,9 @@ import Combine
 public class Repository<T: Equatable & Storable>: ObservableObject {
     let stateApp: StateApp<RepositoryApp<T>>
     let modelBuilder: ModelBuilder<T>
-    let sqlStore: SQLStore<T>
+    private let sqlStore: SQLStore<T>
     private var cancellables = Set<AnyCancellable>()
-    var lastCacheOperation: Operation?
+    private var lastCacheOperation: Operation?
 
     // MARK: - ID-based Cache (stable across insertions/deletions)
     
@@ -37,6 +38,26 @@ public class Repository<T: Equatable & Storable>: ObservableObject {
     
     /// Last accessed index (for direction detection)
     private var lastAccessedIndex: Int = 0
+
+    // MARK: - Public API
+
+    /// Current state of the repository's state machine.
+    public var repositoryState: RepositoryApp<T>.State {
+        stateApp.state
+    }
+
+    /// A default query targeting this repository's table.
+    public func defaultQuery() -> Query<T> {
+        modelBuilder.defaultQuery()
+    }
+
+    /// Forwards processed inputs from this repository's state machine to a target app.
+    public func forward<B: AnyStateApp>(
+        to target: StateApp<B>,
+        transform: @escaping (RepositoryApp<T>.Input) -> B.Input?
+    ) {
+        stateApp.forward(to: target, transform: transform)
+    }
 
     @discardableResult
     public func dispatch(_ event: RepositoryApp<T>.Input, callerFunction: String = #function) -> Operation {
@@ -96,7 +117,7 @@ public class Repository<T: Equatable & Storable>: ObservableObject {
         return items
     }
 
-    init(freshStart: Bool = false) {
+    public init(freshStart: Bool = false) {
         guard let _sqlStore = SQLStore<T>(freshStart: freshStart) else {
             fatalError("Can't create store for \(type(of: T.self))")
         }
@@ -321,11 +342,11 @@ public enum RepositoryApp<T: Equatable & Storable>: AnyStateApp {
     }
 
     public struct State: Equatable, Codable {
-        var itemsLoaded = false
-        var totalCount: Int = 0
-        var currentQuery: Query<T>?
-        var dbExists: Bool = false
-        var useCursorPagination: Bool = false  // Feature flag for cursor mode
+        public var itemsLoaded = false
+        public var totalCount: Int = 0
+        public var currentQuery: Query<T>?
+        public var dbExists: Bool = false
+        var useCursorPagination: Bool = false
     }
 
     public enum Effect: Equatable {

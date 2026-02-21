@@ -1,4 +1,5 @@
 import Foundation
+import Storage
 
 struct MessageThread: Storable, Equatable {
     var id: UUID

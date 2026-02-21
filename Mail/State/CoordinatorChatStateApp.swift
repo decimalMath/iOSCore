@@ -1,11 +1,13 @@
 import Foundation
+import StateApp
+import Storage
 
 enum ChatCoordinator {
     static func wire(
         chatApp: StateApp<ChatStateApp>,
-        messageApp: StateApp<RepositoryApp<Message>>
+        messageRepo: Repository<Message>
     ) {
-        messageApp.forward(to: chatApp) { input in
+        messageRepo.forward(to: chatApp) { input in
             switch input {
             case .setCache: return .conversationLoaded
             case .noData:   return .addSampleData

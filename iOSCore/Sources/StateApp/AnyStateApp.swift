@@ -1,44 +1,38 @@
-//
-//  AnyStateApp.swift
-//  Core
-//
-//  Created by 1Hyper Space on 4/9/21.
-//
-
 import Foundation
 
 public struct AnyDispatch<T, C> {
     private let closure: (T) -> Operation
-    let context: C
+    public let context: C
+    
     init(closure: @escaping (T) -> Operation, context: C) {
         self.closure = closure
         self.context = context
     }
 
     @discardableResult
-    func dispatch(event: T) -> Operation {
+    public func dispatch(event: T) -> Operation {
         closure(event)
     }
 }
 
 public struct Next<State, Effect> {
-    let state: State?
-    let effects: [Effect]
+    public let state: State?
+    public let effects: [Effect]
 
     public init(state: State?, effects: [Effect]) {
         self.state = state
         self.effects = effects
     }
 
-    static func update(state: State) -> Next<State, Effect> {
+    public static func update(state: State) -> Next<State, Effect> {
         return Next(state: state, effects: [])
     }
 
-    static func with(_ effects: Effect...) -> Next<State, Effect> {
+    public static func with(_ effects: Effect...) -> Next<State, Effect> {
         return Next(state: nil, effects: effects)
     }
 
-    static var none: Next<State, Effect> {
+    public static var none: Next<State, Effect> {
         return Next(state: nil, effects: [])
     }
 }

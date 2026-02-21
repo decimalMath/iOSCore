@@ -1,4 +1,6 @@
 import SwiftUI
+import StateApp
+import Storage
 
 struct ConversationListView: View {
     @EnvironmentObject var stateApp: StateApp<ChatStateApp>
@@ -54,7 +56,7 @@ struct ConversationListView: View {
                 Text("This action cannot be undone.")
             }
         }
-        .onChange(of: messageRepository.stateApp.state) { oldState, newState in
+        .onChange(of: messageRepository.repositoryState) { oldState, newState in
             if !oldState.itemsLoaded && newState.itemsLoaded {
                 stateApp.dispatch(.conversationLoaded)
             }
