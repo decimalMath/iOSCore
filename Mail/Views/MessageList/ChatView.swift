@@ -3,8 +3,8 @@ import StateApp
 import Storage
 
 struct ChatView: View {
-    @EnvironmentObject var stateApp: StateApp<ChatStateApp>
-    @ObservedObject var messageRepository: Repository<Message>
+    var stateApp: StateApp<ChatStateApp>
+    var messageRepository: Repository<Message>
 
     let conversationId: UUID
 
@@ -49,7 +49,7 @@ struct ChatView: View {
                 }
             }
             .padding()
-            .background(.ultraThinMaterial) // Adds blur effect to entire HStack
+            .background(.ultraThinMaterial)
         }
         .navigationBarTitleDisplayMode(.inline)
     }

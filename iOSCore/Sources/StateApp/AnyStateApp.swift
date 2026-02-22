@@ -1,10 +1,10 @@
 import Foundation
 
-public struct AnyDispatch<T, C> {
-    private let closure: (T) -> Operation
+public struct AnyDispatch<T: Sendable, C: Sendable>: Sendable {
+    private let closure: @Sendable (T) -> Operation
     public let context: C
     
-    init(closure: @escaping (T) -> Operation, context: C) {
+    init(closure: @escaping @Sendable (T) -> Operation, context: C) {
         self.closure = closure
         self.context = context
     }
@@ -15,7 +15,7 @@ public struct AnyDispatch<T, C> {
     }
 }
 
-public struct Next<State, Effect> {
+public struct Next<State: Sendable, Effect: Sendable>: Sendable {
     public let state: State?
     public let effects: [Effect]
 
@@ -38,11 +38,11 @@ public struct Next<State, Effect> {
 }
 
 public protocol AnyStateApp {
-    associatedtype EventContext = Void
-    associatedtype EffectContext
-    associatedtype Input
-    associatedtype State: Equatable
-    associatedtype Effect
+    associatedtype EventContext: Sendable = Void
+    associatedtype EffectContext: Sendable
+    associatedtype Input: Sendable
+    associatedtype State: Equatable & Sendable
+    associatedtype Effect: Sendable
 
     static func initialState() -> State
 

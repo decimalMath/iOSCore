@@ -7,7 +7,7 @@
 
 import Foundation
 
-public struct Page: Codable, Equatable {
+public struct Page: Codable, Equatable, Sendable {
 
     public let start: Int
     public let count: Int

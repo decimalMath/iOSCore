@@ -1,18 +1,17 @@
 import SwiftUI
-import Combine
 import StateApp
 import Storage
 
 struct ContentView: View {
-    @StateObject private var chatApp: StateApp<ChatStateApp>
-    @StateObject private var conversationRepository: Repository<MessageThread>
-    @StateObject private var messageRepository: Repository<Message>
+    @State private var chatApp: StateApp<ChatStateApp>
+    @State private var conversationRepository: Repository<MessageThread>
+    @State private var messageRepository: Repository<Message>
 
     init() {
         let conversationRepository = Repository<MessageThread>(freshStart: true)
         let messageRepository = Repository<Message>(freshStart: true)
-        _conversationRepository = StateObject(wrappedValue: conversationRepository)
-        _messageRepository = StateObject(wrappedValue: messageRepository)
+        _conversationRepository = State(wrappedValue: conversationRepository)
+        _messageRepository = State(wrappedValue: messageRepository)
 
         let chatEventContext = ChatStateApp.EventContext(
             defaultConversationQuery: conversationRepository.defaultQuery(),
@@ -27,7 +26,7 @@ struct ContentView: View {
             eventContext: chatEventContext,
             effectContext: chatEffectContext
         )
-        _chatApp = StateObject(wrappedValue: chatApp)
+        _chatApp = State(wrappedValue: chatApp)
 
         ChatCoordinator.wire(
             chatApp: chatApp,
@@ -36,11 +35,14 @@ struct ContentView: View {
     }
 
     var body: some View {
-        ConversationListView(conversationRepository: conversationRepository, messageRepository: messageRepository)
-            .environmentObject(chatApp)
-            .onAppear {
-                chatApp.dispatch(.loadConversations)
-            }
+        ConversationListView(
+            stateApp: chatApp,
+            conversationRepository: conversationRepository,
+            messageRepository: messageRepository
+        )
+        .onAppear {
+            chatApp.dispatch(.loadConversations)
+        }
     }
 }
 

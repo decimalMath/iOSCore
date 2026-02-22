@@ -1,4 +1,4 @@
-public struct Query<S: Storable>: Equatable, Codable {
+public struct Query<S: Storable>: Equatable, Codable, Sendable {
     internal var whereClauses: [String]
     internal var sortByClauses: [String]
     public var page: Page?
@@ -14,13 +14,13 @@ public struct Query<S: Storable>: Equatable, Codable {
     }
     
     /// Cursor for keyset/cursor-based pagination
-    public struct Cursor: Equatable, Codable {
+    public struct Cursor: Equatable, Codable, Sendable {
         public let field: String           // The indexed field to cursor on
         public let value: String           // The cursor value (encoded)
         public let tiebreakerId: String?   // ID for tiebreaker when field values match
         public let direction: Direction    // ASC or DESC
         
-        public enum Direction: String, Codable {
+        public enum Direction: String, Codable, Sendable {
             case ascending = "ASC"
             case descending = "DESC"
             
