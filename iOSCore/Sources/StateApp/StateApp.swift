@@ -1,15 +1,21 @@
 import Foundation
-import Combine
+import Observation
 
-public class StateApp<A: AnyStateApp>: ObservableObject {
+@Observable
+public final class StateApp<A: AnyStateApp> {
 
-    @Published public private(set) var state: A.State
-    private let lastProcessedInputSubject = PassthroughSubject<A.Input, Never>()
+    public private(set) var state: A.State
 
-    private var subscriptions = Set<AnyCancellable>()
+    @ObservationIgnored
+    private var eventContinuations: [UUID: AsyncStream<A.Input>.Continuation] = [:]
+    @ObservationIgnored
+    private var forwardTasks: [Task<Void, Never>] = []
 
+    @ObservationIgnored
     private let queue: DispatchQueue
+    @ObservationIgnored
     package let eventContext: A.EventContext
+    @ObservationIgnored
     package let effectContext: A.EffectContext
     
     static var tag: String {
@@ -18,6 +24,7 @@ public class StateApp<A: AnyStateApp>: ObservableObject {
             .replacingOccurrences(of: ">", with: "")
     }
 
+    @ObservationIgnored
     private lazy var eventOperationQueue: OperationQueue = {
       var queue = OperationQueue()
       queue.name = "Input Events Operation Queue"
@@ -25,6 +32,7 @@ public class StateApp<A: AnyStateApp>: ObservableObject {
       return queue
     }()
     
+    @ObservationIgnored
     private lazy var effectsOperationQueue: OperationQueue = {
       var queue = OperationQueue()
       queue.name = "Effects Operation Queue"
@@ -65,7 +73,9 @@ public class StateApp<A: AnyStateApp>: ObservableObject {
                 print("  [\(Self.tag)] state: \(delta)")
             }
             
-            self.lastProcessedInputSubject.send(event)
+            for continuation in self.eventContinuations.values {
+                continuation.yield(event)
+            }
             return Next(state: next.state ?? self.state, effects: next.effects)
         }
     }
@@ -81,8 +91,16 @@ public class StateApp<A: AnyStateApp>: ObservableObject {
         A.handle(effect: effect, with: context, on: app)
     }
 
-    public func lastProcessedInputPublisher() -> AnyPublisher<A.Input, Never> {
-        lastProcessedInputSubject.eraseToAnyPublisher()
+    /// Returns a new AsyncStream that receives all processed events.
+    /// Each caller gets its own independent stream (broadcast).
+    public func events() -> AsyncStream<A.Input> {
+        let id = UUID()
+        let (stream, continuation) = AsyncStream<A.Input>.makeStream()
+        eventContinuations[id] = continuation
+        continuation.onTermination = { [weak self] _ in
+            self?.eventContinuations.removeValue(forKey: id)
+        }
+        return stream
     }
     
     private static func stateDiff(old: A.State, new: A.State) -> String {
@@ -103,6 +121,15 @@ public class StateApp<A: AnyStateApp>: ObservableObject {
         }
         return diffs.joined(separator: ", ")
     }
+
+    deinit {
+        eventOperationQueue.cancelAllOperations()
+        effectsOperationQueue.cancelAllOperations()
+        for continuation in eventContinuations.values {
+            continuation.finish()
+        }
+        forwardTasks.forEach { $0.cancel() }
+    }
 }
 
 extension StateApp where A.EventContext == Void {
@@ -118,19 +145,20 @@ extension StateApp where A.EventContext == Void {
 // MARK: - Composition
 
 extension StateApp {
-    /// Forwards processed inputs from this app to a target app via a pure transform.
-    /// The transform maps this app's Input to the target's Input (or nil to skip).
-    /// Subscriptions are stored on the source app -- no coordinator object needed.
     public func forward<B: AnyStateApp>(
         to target: StateApp<B>,
-        transform: @escaping (A.Input) -> B.Input?
+        transform: @escaping @Sendable (A.Input) -> B.Input?
     ) {
-        self.lastProcessedInputPublisher()
-            .compactMap { transform($0) }
-            .sink { [weak target] input in
-                target?.dispatch(input, "forward")
+        let task = Task { [weak self, weak target] in
+            guard let events = self?.events() else { return }
+            for await event in events {
+                guard let target else { break }
+                if let mapped = transform(event) {
+                    target.dispatch(mapped, "forward")
+                }
             }
-            .store(in: &self.subscriptions)
+        }
+        forwardTasks.append(task)
     }
 }
 

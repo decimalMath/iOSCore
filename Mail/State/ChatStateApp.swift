@@ -4,17 +4,17 @@ import StateApp
 import Storage
 
 enum ChatStateApp: AnyStateApp {
-    struct EventContext {
+    struct EventContext: Sendable {
         let defaultConversationQuery: Query<MessageThread>
         let defaultMessageQuery: Query<Message>
     }
 
-    struct EffectContext {
+    struct EffectContext: @unchecked Sendable {
         let conversationRepository: Repository<MessageThread>
         let messageRepository: Repository<Message>
     }
 
-    enum Input {
+    enum Input: Sendable {
         case loadConversations
         case selectConversation(UUID?)
         case conversationLoaded
@@ -24,12 +24,12 @@ enum ChatStateApp: AnyStateApp {
         case addImportedData(MessageThread, [Message])
     }
 
-    struct State: Equatable, Codable {
+    struct State: Equatable, Codable, Sendable {
         var selectedConversationId: UUID?
         var conversationLoaded: Bool = false
     }
 
-    enum Effect: Equatable {
+    enum Effect: Equatable, Sendable {
         case saveMessage(content: String, user: String, role: Role, conversationId: UUID)
         case updateConversation(MessageThread)
         case saveSampleData([MessageThread], [Message])

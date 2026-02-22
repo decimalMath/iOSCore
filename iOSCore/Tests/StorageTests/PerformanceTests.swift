@@ -1,9 +1,7 @@
 import XCTest
-import Combine
 @testable import Storage
 import StateApp
 
-/// Uses PersonPerf_0 — separate from RepositoryTests (Person_0).
 private struct PersonPerf: Storable, Equatable {
     static var version: Int = 0
     let id: UUID
@@ -17,7 +15,6 @@ private struct PersonPerf: Storable, Equatable {
     enum IndexedFields: IndexableKeys { case name, age }
 }
 
-/// Uses PersonPerfSparse_0 — separate file for sparse-fetch test to avoid DB contention.
 private struct PersonPerfSparse: Storable, Equatable {
     static var version: Int = 0
     let id: UUID
@@ -32,7 +29,6 @@ private struct PersonPerfSparse: Storable, Equatable {
 }
 
 class PerformanceTests: XCTestCase {
-    var cancellables = Set<AnyCancellable>()
 
     private func generateDummies(count: Int) -> [PersonPerf] {
         (1...count).map { PersonPerf(name: "Person_\($0)", age: $0) }
@@ -44,14 +40,19 @@ class PerformanceTests: XCTestCase {
 
     private func waitForItemsLoaded<T: Storable & Equatable>(_ repo: Repository<T>, count: Int, timeout: TimeInterval = 10) {
         let exp = XCTestExpectation(description: "Items loaded")
-        repo.stateApp.$state
-            .sink { state in
-                if state.itemsLoaded && state.totalCount == count {
+        let task = Task {
+            for await _ in repo.stateApp.events() {
+                if repo.stateApp.state.itemsLoaded && repo.stateApp.state.totalCount == count {
                     exp.fulfill()
+                    break
                 }
             }
-            .store(in: &cancellables)
+        }
+        if repo.stateApp.state.itemsLoaded && repo.stateApp.state.totalCount == count {
+            exp.fulfill()
+        }
         wait(for: [exp], timeout: timeout)
+        task.cancel()
     }
 
     private func measureAverage(iterations: Int = 5, block: () -> Void) -> TimeInterval {
@@ -66,22 +67,23 @@ class PerformanceTests: XCTestCase {
 
     // MARK: - Bulk Add
 
-    /// Bulk add of 100 items should complete in under 500ms.
     func testBulkAddPerformance() {
         let dummies = generateDummies(count: 100)
 
         let avgMs = measureAverage(iterations: 3) {
             let repo = makeRepository()
             let exp = XCTestExpectation(description: "Add complete")
-            repo.stateApp.$state
-                .sink { state in
-                    if state.dbExists && state.itemsLoaded && state.totalCount == 100 {
+            let task = Task {
+                for await _ in repo.stateApp.events() {
+                    if repo.stateApp.state.dbExists && repo.stateApp.state.itemsLoaded && repo.stateApp.state.totalCount == 100 {
                         exp.fulfill()
+                        break
                     }
                 }
-                .store(in: &cancellables)
+            }
             repo.dispatch(.add(items: dummies))
             wait(for: [exp], timeout: 5)
+            task.cancel()
         } * 1000
 
         XCTAssertLessThan(avgMs, 500, "Bulk add of 100 items took \(Int(avgMs))ms (threshold: 500ms)")
@@ -89,7 +91,6 @@ class PerformanceTests: XCTestCase {
 
     // MARK: - Subscript Loop (cache hits after pre-warm)
 
-    /// 100 sequential subscript accesses (cache hits) should complete in under 50ms.
     func testSubscriptLoopPerformance() {
         let repo = makeRepository()
         repo.dispatch(.add(items: generateDummies(count: 150)))
@@ -106,8 +107,6 @@ class PerformanceTests: XCTestCase {
 
     // MARK: - Subscript with Fetches
 
-    /// 20 subscript accesses across sparse indices — under 150ms.
-    /// Uses PersonPerfSparse (separate DB file) to avoid contention with prior tests.
     func testSubscriptWithFetchesPerformance() {
         let repo = Repository<PersonPerfSparse>(freshStart: true)
         let dummies = (1...100).map { PersonPerfSparse(name: "Person_\($0)", age: $0) }
@@ -121,9 +120,5 @@ class PerformanceTests: XCTestCase {
         } * 1000
 
         XCTAssertLessThan(avgMs, 150, "20 sparse subscript accesses took \(Int(avgMs))ms (threshold: 150ms)")
-    }
-
-    override func tearDown() {
-        cancellables.removeAll()
     }
 }

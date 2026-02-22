@@ -6,55 +6,49 @@
 //
 
 import Foundation
-import Combine
+import Observation
 import StateApp
 
-// NOTE: No SQLite import needed - Repository is now library-agnostic
-
-// We created a wrapper of the stateApp so we can have custom methods
-// and other convenience variables
-public class Repository<T: Equatable & Storable>: ObservableObject {
+@Observable
+public final class Repository<T: Equatable & Storable> {
+    @ObservationIgnored
     let stateApp: StateApp<RepositoryApp<T>>
+    @ObservationIgnored
     let modelBuilder: ModelBuilder<T>
+    @ObservationIgnored
     private let sqlStore: SQLStore<T>
-    private var cancellables = Set<AnyCancellable>()
+    @ObservationIgnored
+    private var eventListenerTask: Task<Void, Never>?
+    @ObservationIgnored
     private var lastCacheOperation: Operation?
 
     // MARK: - ID-based Cache (stable across insertions/deletions)
     
-    /// Items cached by their stable ID
+    @ObservationIgnored
     private var itemCache: [T.ID: T] = [:]
-    
-    /// Maps position index to item ID (rebuilt on query change)
+    @ObservationIgnored
     private var indexToId: [Int: T.ID] = [:]
-    
-    /// Tracks which index ranges are loaded
+    @ObservationIgnored
     private var loadedRanges: Set<Int> = []
-    
-    /// Lock for thread-safe cache access
-    private let cacheLock = NSLock()
     
     // MARK: - Scroll Direction Tracking
     
-    /// Last accessed index (for direction detection)
+    @ObservationIgnored
     private var lastAccessedIndex: Int = 0
 
     // MARK: - Public API
 
-    /// Current state of the repository's state machine.
     public var repositoryState: RepositoryApp<T>.State {
         stateApp.state
     }
 
-    /// A default query targeting this repository's table.
     public func defaultQuery() -> Query<T> {
         modelBuilder.defaultQuery()
     }
 
-    /// Forwards processed inputs from this repository's state machine to a target app.
     public func forward<B: AnyStateApp>(
         to target: StateApp<B>,
-        transform: @escaping (RepositoryApp<T>.Input) -> B.Input?
+        transform: @escaping @Sendable (RepositoryApp<T>.Input) -> B.Input?
     ) {
         stateApp.forward(to: target, transform: transform)
     }
@@ -65,10 +59,6 @@ public class Repository<T: Equatable & Storable>: ObservableObject {
     }
 
     public func fetch(at index: Int) -> T? {
-        cacheLock.lock()
-        defer { cacheLock.unlock() }
-        
-        // Check if already cached
         if let id = indexToId[index], let item = itemCache[id] {
             return item
         }
@@ -82,7 +72,6 @@ public class Repository<T: Equatable & Storable>: ObservableObject {
             return nil
         }
 
-        // Cache by ID
         itemCache[item.id] = item
         indexToId[index] = item.id
         loadedRanges.insert(index)
@@ -91,13 +80,9 @@ public class Repository<T: Equatable & Storable>: ObservableObject {
     }
 
     public func getOne(id: UUID) -> T? {
-        // Check cache first
-        cacheLock.lock()
         if let item = itemCache[id as! T.ID] {
-            cacheLock.unlock()
             return item
         }
-        cacheLock.unlock()
         
         let query = stateApp.effectContext.modelBuilder.defaultQuery().addFilter(expression: "id == \"\(id)\"")
         return getAll(with: query).first
@@ -136,72 +121,56 @@ public class Repository<T: Equatable & Storable>: ObservableObject {
 
         stateApp.dispatch(.set(query: ModelBuilder().defaultQuery()))
 
-        stateApp.lastProcessedInputPublisher()
-            .receive(on: RunLoop.main)
-            .sink { [weak self] lastInput in
-                guard let self = self else { return }
-                switch lastInput {
+        eventListenerTask = Task { [weak self] in
+            guard let self else { return }
+            for await event in stateApp.events() {
+                switch event {
                 case .setCache(let query, _):
-                    self.cacheLock.lock()
                     self.indexToId.removeAll()
                     self.loadedRanges.removeAll()
-                    self.cacheLock.unlock()
                     
-                    // Pre-warm: batch-load first page so SwiftUI doesn't hit N+1 individual queries
                     let warmQuery = query.set(page: Page(start: 0, count: 50))
                     if let results = self.sqlStore.query(warmQuery.sql()),
                        let items = try? self.modelBuilder.createObjects(results: results) {
                         self.cacheItems(items, startingAt: 0)
                     }
-                    
-                    self.objectWillChange.send()
                 case .cacheItems(let items, let startIndex):
                     self.cacheItems(items, startingAt: startIndex)
                     let midIndex = startIndex + items.count / 2
                     self.evictDistantItems(from: midIndex)
                 case .itemsChanged:
                     self.clearCache()
-                    self.objectWillChange.send()
                 default:
                     break
                 }
             }
-            .store(in: &cancellables)
+        }
     }
     
     // MARK: - Cache Management
     
     private func clearCache() {
-        cacheLock.lock()
         itemCache.removeAll()
         indexToId.removeAll()
         loadedRanges.removeAll()
-        cacheLock.unlock()
     }
     
     private func cacheItems(_ items: [T], startingAt startIndex: Int) {
-        cacheLock.lock()
         for (offset, item) in items.enumerated() {
             let index = startIndex + offset
             itemCache[item.id] = item
             indexToId[index] = item.id
             loadedRanges.insert(index)
         }
-        cacheLock.unlock()
     }
     
     private func evictDistantItems(from currentIndex: Int, keepCount: Int = 200) {
-        cacheLock.lock()
-        defer { cacheLock.unlock() }
-        
         guard indexToId.count > keepCount else { return }
         
-        // Sort indices by distance from current position
         let sortedIndices = indexToId.keys.sorted { a, b in
             abs(a - currentIndex) > abs(b - currentIndex)
         }
         
-        // Evict furthest items
         let toEvict = sortedIndices.prefix(indexToId.count - keepCount)
         for index in toEvict {
             if let id = indexToId[index] {
@@ -210,6 +179,10 @@ public class Repository<T: Equatable & Storable>: ObservableObject {
             indexToId.removeValue(forKey: index)
             loadedRanges.remove(index)
         }
+    }
+
+    deinit {
+        eventListenerTask?.cancel()
     }
 }
 
@@ -276,14 +249,10 @@ extension Repository: RandomAccessCollection where T: Equatable & Storable & Ide
 
     public subscript(position: Int) -> T {
         get {
-            cacheLock.lock()
             if let id = indexToId[position], let item = itemCache[id] {
-                cacheLock.unlock()
-                let direction: ScrollDirection = position > lastAccessedIndex ? .down : .up
                 lastAccessedIndex = position
                 return item
             }
-            cacheLock.unlock()
             
             let direction: ScrollDirection = position > lastAccessedIndex ? .down : .up
             lastAccessedIndex = position
@@ -298,8 +267,7 @@ extension Repository: RandomAccessCollection where T: Equatable & Storable & Ide
         }
     }
     
-    /// Scroll direction for smart prefetching
-    public enum ScrollDirection: Equatable, Codable {
+    public enum ScrollDirection: Equatable, Codable, Sendable {
         case up, down
     }
 
@@ -323,12 +291,12 @@ extension Repository: RandomAccessCollection where T: Equatable & Storable & Ide
 // MARK: - RepositoryApp State Machine
 
 public enum RepositoryApp<T: Equatable & Storable>: AnyStateApp {
-    public struct EffectContext {
+    public struct EffectContext: @unchecked Sendable {
         let sqlStore: SQLStore<T>
         let modelBuilder: ModelBuilder<T>
     }
 
-    public enum Input {
+    public enum Input: Sendable {
         case dbInitialized(items: [T])
         case add(items: [T])
         case remove(items: [T])
@@ -338,10 +306,10 @@ public enum RepositoryApp<T: Equatable & Storable>: AnyStateApp {
         case prefetchAhead(index: Int, direction: Repository<T>.ScrollDirection)
         case reloadItems
         case set(query: Query<T>)
-        case itemsChanged  // Signals mutation requiring cache clear
+        case itemsChanged
     }
 
-    public struct State: Equatable, Codable {
+    public struct State: Equatable, Codable, Sendable {
         public var itemsLoaded = false
         public var totalCount: Int = 0
         public var currentQuery: Query<T>?
@@ -349,7 +317,7 @@ public enum RepositoryApp<T: Equatable & Storable>: AnyStateApp {
         var useCursorPagination: Bool = false
     }
 
-    public enum Effect: Equatable {
+    public enum Effect: Equatable, Sendable {
         case initialize(items: [T])
         case reloadCache
         case prefetch(from: Int, direction: Repository<T>.ScrollDirection)
@@ -428,16 +396,13 @@ public enum RepositoryApp<T: Equatable & Storable>: AnyStateApp {
         case .prefetch(let index, let direction):
             guard var query = state.currentQuery else { return }
             
-            // Prefetch AHEAD in scroll direction (not behind)
             let prefetchSize = 50
             let start: Int
             
             switch direction {
             case .down:
-                // Scrolling down → prefetch items below current position
                 start = index
             case .up:
-                // Scrolling up → prefetch items above current position
                 start = max(0, index - prefetchSize)
             }
             
@@ -452,13 +417,9 @@ public enum RepositoryApp<T: Equatable & Storable>: AnyStateApp {
         case .initialize(let items):
             guard let firstItem = items.first else { return }
             
-            // Create table
             app.context.sqlStore.execute(app.context.modelBuilder.createSQL(for: firstItem))
-            
-            // Create FTS table
             app.context.sqlStore.execute(app.context.modelBuilder.createFTSSQL(for: firstItem))
             
-            // Create indexes on all IndexedFields (for cursor pagination)
             app.context.modelBuilder.createIndexesSQL().forEach { sql in
                 app.context.sqlStore.execute(sql)
             }

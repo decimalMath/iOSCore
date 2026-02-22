@@ -1,6 +1,5 @@
 import SwiftUI
 import UIKit
-import Combine
 import Storage
 
 class InvertedTableViewController: UITableViewController {
@@ -11,14 +10,10 @@ class InvertedTableViewController: UITableViewController {
     }
 }
 
-// A reusable wrapper for UITableView to use within SwiftUI
-struct ChatHistoryTable<Data, Content>: UIViewControllerRepresentable where Data: RandomAccessCollection, Data.Element: Identifiable, Data.Element: Storable, Data.Element: Equatable, Content: View, Data: ObservableObject {
+struct ChatHistoryTable<Data, Content>: UIViewControllerRepresentable where Data: RandomAccessCollection, Data.Element: Identifiable, Data.Element: Storable, Data.Element: Equatable, Content: View, Data: Observable {
 
-    // for this tableview the data is not a repository.
-    // it uses the RandomAccessCollection
-    @ObservedObject var data: Data
+    var data: Data
 
-    // A closure that defines the view for each row
     let content: (Data.Element) -> Content
 
     @Binding var scrollToIndex: Int?
@@ -32,7 +27,6 @@ struct ChatHistoryTable<Data, Content>: UIViewControllerRepresentable where Data
         controller.tableView.estimatedRowHeight = 44
         controller.tableView.rowHeight = UITableView.automaticDimension
 
-        // Register the cell
         controller.tableView.register(UITableViewCell.self, forCellReuseIdentifier: "Cell")
 
         return controller
@@ -72,7 +66,6 @@ struct ChatHistoryTable<Data, Content>: UIViewControllerRepresentable where Data
         func tableView(_ tableView: UITableView, prefetchRowsAt indexPaths: [IndexPath]) {
             let invertedIndex = parent.data.count - 1 - indexPaths.first!.row
             let dataIndex = parent.data.index(parent.data.startIndex, offsetBy: invertedIndex)
-            // triggers the internal pre-caching system 
             _ = parent.data[dataIndex]
         }
 
@@ -81,7 +74,6 @@ struct ChatHistoryTable<Data, Content>: UIViewControllerRepresentable where Data
             let invertedIndex = parent.data.count - 1 - indexPath.row
             let dataIndex = parent.data.index(parent.data.startIndex, offsetBy: invertedIndex)
 
-            // Clear existing content
             cell.contentView.subviews.forEach { $0.removeFromSuperview() }
 
             if indexPath.row < parent.data.count {
@@ -97,10 +89,8 @@ struct ChatHistoryTable<Data, Content>: UIViewControllerRepresentable where Data
                     hostingController.view.trailingAnchor.constraint(equalTo: cell.contentView.trailingAnchor)
                 ])
 
-                // Invert the cell's content view to counter the table view's inversion
                 cell.contentView.transform = CGAffineTransform(scaleX: 1, y: -1)
             } else {
-                // Handle the case where the index is out of bounds
                 cell.textLabel?.text = "Data not available"
                 cell.contentView.transform = .identity
             }

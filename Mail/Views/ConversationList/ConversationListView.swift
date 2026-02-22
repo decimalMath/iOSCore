@@ -3,9 +3,9 @@ import StateApp
 import Storage
 
 struct ConversationListView: View {
-    @EnvironmentObject var stateApp: StateApp<ChatStateApp>
-    @ObservedObject var conversationRepository: Repository<MessageThread>
-    @ObservedObject var messageRepository: Repository<Message>
+    var stateApp: StateApp<ChatStateApp>
+    var conversationRepository: Repository<MessageThread>
+    var messageRepository: Repository<Message>
 
     @State private var navigationPath = NavigationPath()
 
@@ -33,10 +33,11 @@ struct ConversationListView: View {
             .navigationTitle("Conversations")
             .navigationDestination(for: UUID.self) { id in
                 ChatView(
+                    stateApp: stateApp,
                     messageRepository: messageRepository,
                     conversationId: id,
                     firstUser: messageRepository.count > 0 ? messageRepository[0].user : nil
-                ).environmentObject(stateApp)
+                )
             }
             .alert("Delete Conversation?", isPresented: $showingDeleteAlert) {
                 Button("Cancel", role: .cancel) {
@@ -62,7 +63,6 @@ struct ConversationListView: View {
             }
         }
         .onChange(of: stateApp.state) { oldState, newState in
-            // Newly selected conversation and the messages are ready
             guard newState.conversationLoaded else { return }
             if newState.selectedConversationId != nil && newState.conversationLoaded {
                 updateNavigationPath()

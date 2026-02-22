@@ -9,7 +9,7 @@ import Foundation
 
 // NOTE: SQLite import removed - protocols are now library-agnostic
 
-public protocol Storable: Identifiable, Versionable, Codable, Indexable {
+public protocol Storable: Identifiable, Versionable, Codable, Indexable, Sendable {
     var id: UUID { get }
 }
 

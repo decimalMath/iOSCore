@@ -35,6 +35,8 @@ targets: [
 
 A unidirectional state machine runtime inspired by Elm/Redux. See [docs/stateapp-framework.md](docs/stateapp-framework.md) for details.
 
+> **Modernization plan:** A roadmap for adopting Swift Concurrency + Observation is documented in [docs/modernization-plan-swift-concurrency-observable.md](docs/modernization-plan-swift-concurrency-observable.md).
+
 ```swift
 import StateApp
 
