@@ -15,7 +15,7 @@ let package = Package(
     targets: [
         .target(
             name: "StateApp",
-            path: "Sources/StateApp"
+            path: "iOSCore/Sources/StateApp"
         ),
         .target(
             name: "Storage",
@@ -23,12 +23,12 @@ let package = Package(
                 "StateApp",
                 .product(name: "SQLite", package: "SQLite.swift"),
             ],
-            path: "Sources/Storage"
+            path: "iOSCore/Sources/Storage"
         ),
         .testTarget(
             name: "StorageTests",
             dependencies: ["Storage", "StateApp"],
-            path: "Tests/StorageTests"
+            path: "iOSCore/Tests/StorageTests"
         ),
     ]
 )
